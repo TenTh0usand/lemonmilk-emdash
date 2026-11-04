@@ -18,9 +18,9 @@
 	],
 	// Sandboxed plugins require Worker Loader, available on Workers paid plans. Uncomment to enable:
 	// "worker_loaders": [{ "binding": "LOADER" }],
-	// Workers Free 计划每账户仅允许 5 个 Cron 触发器，当前账户已用满。
-	// 需要定时发布时：释放一个 Cron 名额或升级 Workers Paid，然后恢复下面配置。
-	// "triggers": {
-	// 	"crons": ["* * * * *"],
-	// },
+	// Workers Free 计划每账户仅允许 5 个 Cron 触发器。
+	// 已释放 sublink-worker 的 Cron 名额用于这里。
+	"triggers": {
+		"crons": ["* * * * *"],
+	},
 }
