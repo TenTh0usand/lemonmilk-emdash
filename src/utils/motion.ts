@@ -413,14 +413,32 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 	const topSlot = document.getElementById("fab-top-slot");
 	const topBtn = document.getElementById("fab-top-btn");
 	const commentBtn = document.getElementById("fab-comment-btn");
+	const tocSlot = document.getElementById("fab-toc-slot");
 	const tocBtn = document.getElementById("fab-toc-btn");
 	const tocPanel = document.getElementById("floating-toc-panel");
 	const tocCloseBtn = document.getElementById("floating-toc-close-btn");
 
-	let tocOpen = false;
+	let pinnedOpen = false;
+	let hoverOpen = false;
+	let autoOpen = false;
+	let userDismissedAuto = false;
+	let isPanelVisible = false;
 	let previousFocus: HTMLElement | null = null;
 	let topVisible = false;
 	let animateTop = false;
+	let hoverEnterTimer: number | undefined;
+	let hoverLeaveTimer: number | undefined;
+
+	const clearHoverTimers = () => {
+		if (hoverEnterTimer !== undefined) {
+			window.clearTimeout(hoverEnterTimer);
+			hoverEnterTimer = undefined;
+		}
+		if (hoverLeaveTimer !== undefined) {
+			window.clearTimeout(hoverLeaveTimer);
+			hoverLeaveTimer = undefined;
+		}
+	};
 
 	const getSlots = (): HTMLElement[] =>
 		controls
@@ -430,43 +448,6 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 					),
 				)
 			: [];
-
-	const syncTopFab = () => {
-		if (!topSlot || !topBtn) return;
-		const shouldShow = window.scrollY > 300;
-		if (shouldShow === topVisible) return;
-		topVisible = shouldShow;
-
-		const siblingsBefore = getSlots().filter((el) => el !== topSlot);
-		const rects = new Map(
-			siblingsBefore.map((el) => [el, el.getBoundingClientRect()]),
-		);
-
-		if (!animateTop || prefersReducedMotion()) {
-			topSlot.classList.toggle("hidden", !shouldShow);
-			if (tocOpen) clampTocPanelHeight();
-			return;
-		}
-
-		if (shouldShow) {
-			topSlot.classList.remove("hidden");
-			siblingsBefore.forEach((el) => {
-				const rect = rects.get(el);
-				if (rect) flipFromRect(el, rect);
-			});
-			revealIn(topSlot);
-			if (tocOpen) clampTocPanelHeight();
-		} else {
-			void fadeOutThenHide(topSlot).then(() => {
-				if (signal.aborted) return;
-				siblingsBefore.forEach((el) => {
-					const rect = rects.get(el);
-					if (rect) flipFromRect(el, rect);
-				});
-				if (tocOpen) clampTocPanelHeight();
-			});
-		}
-	};
 
 	const clampTocPanelHeight = () => {
 		if (!tocPanel) return;
@@ -486,37 +467,175 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 		}
 	};
 
-	const openToc = () => {
-		if (!tocPanel || tocOpen) return;
-		tocOpen = true;
-		previousFocus =
-			document.activeElement instanceof HTMLElement ? document.activeElement : null;
-		clampTocPanelHeight();
-		tocPanel.classList.add("is-open");
-		tocPanel.setAttribute("aria-hidden", "false");
-		tocBtn?.setAttribute("aria-expanded", "true");
-		tocPanel.focus();
-		document.dispatchEvent(new CustomEvent("shirone:floating-toc-opened"));
+	const syncTopFab = () => {
+		if (!topSlot || !topBtn) return;
+		const shouldShow = window.scrollY > 300;
+		if (shouldShow === topVisible) return;
+		topVisible = shouldShow;
+
+		const siblingsBefore = getSlots().filter((el) => el !== topSlot);
+		const rects = new Map(
+			siblingsBefore.map((el) => [el, el.getBoundingClientRect()]),
+		);
+
+		if (!animateTop || prefersReducedMotion()) {
+			topSlot.classList.toggle("hidden", !shouldShow);
+			if (isPanelVisible) clampTocPanelHeight();
+			return;
+		}
+
+		if (shouldShow) {
+			topSlot.classList.remove("hidden");
+			siblingsBefore.forEach((el) => {
+				const rect = rects.get(el);
+				if (rect) flipFromRect(el, rect);
+			});
+			revealIn(topSlot);
+			if (isPanelVisible) clampTocPanelHeight();
+		} else {
+			void fadeOutThenHide(topSlot).then(() => {
+				if (signal.aborted) return;
+				siblingsBefore.forEach((el) => {
+					const rect = rects.get(el);
+					if (rect) flipFromRect(el, rect);
+				});
+				if (isPanelVisible) clampTocPanelHeight();
+			});
+		}
 	};
 
-	const closeToc = () => {
-		if (!tocPanel || !tocOpen) return;
-		tocOpen = false;
-		tocPanel.classList.remove("is-open");
-		tocPanel.setAttribute("aria-hidden", "true");
-		tocBtn?.setAttribute("aria-expanded", "false");
-		if (previousFocus?.isConnected) {
-			previousFocus.focus({ preventScroll: true });
+	const syncPanelDom = (focusTarget: "panel" | "button" | null = null) => {
+		if (!tocPanel) return;
+		const nextVisible = pinnedOpen || hoverOpen || autoOpen;
+
+		if (nextVisible && !isPanelVisible) {
+			isPanelVisible = true;
+			if (focusTarget === "panel") {
+				previousFocus =
+					document.activeElement instanceof HTMLElement
+						? document.activeElement
+						: null;
+			}
+			clampTocPanelHeight();
+			tocPanel.classList.add("is-open");
+			tocPanel.setAttribute("aria-hidden", "false");
+			tocBtn?.setAttribute("aria-expanded", "true");
+			if (focusTarget === "panel") {
+				tocPanel.focus();
+			}
+			document.dispatchEvent(new CustomEvent("shirone:floating-toc-opened"));
+		} else if (!nextVisible && isPanelVisible) {
+			isPanelVisible = false;
+			tocPanel.classList.remove("is-open");
+			tocPanel.setAttribute("aria-hidden", "true");
+			tocBtn?.setAttribute("aria-expanded", "false");
+			if (focusTarget === "button") {
+				if (previousFocus?.isConnected) {
+					previousFocus.focus({ preventScroll: true });
+				} else {
+					tocBtn?.focus({ preventScroll: true });
+				}
+			}
+			previousFocus = null;
+		} else if (nextVisible && focusTarget === "panel") {
+			previousFocus =
+				document.activeElement instanceof HTMLElement
+					? document.activeElement
+					: tocBtn;
+			tocPanel.focus();
 		}
-		previousFocus = null;
+	};
+
+	const isInlineTocVisible = (): boolean => {
+		const inlineToc = document.getElementById("toc-inner-wrapper");
+		if (!inlineToc || inlineToc.hidden) return false;
+		const rect = inlineToc.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) return false;
+		const style = window.getComputedStyle(inlineToc);
+		if (style.display === "none" || style.visibility === "hidden") return false;
+		return rect.bottom > 64 && rect.top < window.innerHeight - 40;
+	};
+
+	const syncAutoExpand = () => {
+		if (!tocPanel || !tocSlot || tocSlot.classList.contains("is-page-hidden")) {
+			return;
+		}
+		if (window.scrollY <= 120) {
+			userDismissedAuto = false;
+		}
+		const canAutoExpand =
+			window.innerWidth >= 1024 &&
+			window.scrollY > 200 &&
+			!isInlineTocVisible() &&
+			!userDismissedAuto;
+
+		if (autoOpen !== canAutoExpand) {
+			autoOpen = canAutoExpand;
+			syncPanelDom(null);
+		} else if (isPanelVisible) {
+			clampTocPanelHeight();
+		}
+	};
+
+	const openTocPinned = () => {
+		clearHoverTimers();
+		pinnedOpen = true;
+		syncPanelDom("panel");
+	};
+
+	const closeToc = (restoreFocus = false) => {
+		clearHoverTimers();
+		if (autoOpen || hoverOpen || pinnedOpen) {
+			userDismissedAuto = window.scrollY > 120;
+		}
+		pinnedOpen = false;
+		hoverOpen = false;
+		autoOpen = false;
+		syncPanelDom(restoreFocus ? "button" : null);
 	};
 
 	tocBtn?.addEventListener(
 		"click",
 		(e) => {
 			e.stopPropagation();
-			if (tocOpen) closeToc();
-			else openToc();
+			if (pinnedOpen) closeToc(false);
+			else openTocPinned();
+		},
+		{ signal },
+	);
+
+	tocSlot?.addEventListener(
+		"pointerenter",
+		(e) => {
+			if (e.pointerType !== "mouse" || window.innerWidth < 1024) return;
+			if (hoverLeaveTimer !== undefined) {
+				window.clearTimeout(hoverLeaveTimer);
+				hoverLeaveTimer = undefined;
+			}
+			if (pinnedOpen || hoverOpen) return;
+			hoverEnterTimer = window.setTimeout(() => {
+				hoverEnterTimer = undefined;
+				hoverOpen = true;
+				syncPanelDom(null);
+			}, 90);
+		},
+		{ signal },
+	);
+
+	tocSlot?.addEventListener(
+		"pointerleave",
+		(e) => {
+			if (e.pointerType !== "mouse") return;
+			if (hoverEnterTimer !== undefined) {
+				window.clearTimeout(hoverEnterTimer);
+				hoverEnterTimer = undefined;
+			}
+			if (!hoverOpen) return;
+			hoverLeaveTimer = window.setTimeout(() => {
+				hoverLeaveTimer = undefined;
+				hoverOpen = false;
+				syncPanelDom(null);
+			}, 280);
 		},
 		{ signal },
 	);
@@ -525,7 +644,7 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 		"click",
 		(e) => {
 			e.stopPropagation();
-			closeToc();
+			closeToc(false);
 		},
 		{ signal },
 	);
@@ -533,10 +652,10 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 	document.addEventListener(
 		"click",
 		(e) => {
-			if (!tocOpen || !tocPanel) return;
+			if (!isPanelVisible || !tocPanel) return;
 			const target = e.target as Node | null;
 			if (target && !tocPanel.contains(target) && !tocBtn?.contains(target)) {
-				closeToc();
+				closeToc(false);
 			}
 		},
 		{ signal },
@@ -545,16 +664,16 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 	document.addEventListener(
 		"keydown",
 		(e) => {
-			if (!tocOpen || !tocPanel) return;
+			if (!isPanelVisible || !tocPanel) return;
 			if (e.key === "Escape") {
 				e.preventDefault();
-				closeToc();
+				closeToc(true);
 				return;
 			}
-			if (e.key === "Tab") {
+			if (e.key === "Tab" && pinnedOpen) {
 				const focusable = Array.from(
 					tocPanel.querySelectorAll<HTMLElement>(
-						"button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])",
+						"button:not([disabled]):not([hidden]), a[href], [tabindex]:not([tabindex='-1'])",
 					),
 				);
 				if (focusable.length === 0) {
@@ -562,8 +681,8 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 					tocPanel.focus();
 					return;
 				}
-				const first = focusable[0];
-				const last = focusable[focusable.length - 1];
+				const first = focusable[0]!;
+				const last = focusable[focusable.length - 1]!;
 				if (e.shiftKey && document.activeElement === first) {
 					e.preventDefault();
 					last.focus();
@@ -602,20 +721,24 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 		{ signal },
 	);
 
-	window.addEventListener("scroll", syncTopFab, { passive: true, signal });
-	window.addEventListener(
-		"resize",
-		() => {
-			if (tocOpen) clampTocPanelHeight();
-		},
-		{ passive: true, signal },
-	);
+	const onScrollOrResize = () => {
+		syncTopFab();
+		syncAutoExpand();
+	};
+
+	window.addEventListener("scroll", onScrollOrResize, { passive: true, signal });
+	window.addEventListener("resize", syncAutoExpand, { passive: true, signal });
 	syncTopFab();
+	syncAutoExpand();
 	requestAnimationFrame(() => {
 		animateTop = true;
 	});
 
-	return { closeToc };
+	signal.addEventListener("abort", clearHoverTimers);
+
+	return {
+		closeToc: () => closeToc(false),
+	};
 }
 
 function bindScrollEffects(signal: AbortSignal): void {

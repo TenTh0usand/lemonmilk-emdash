@@ -1190,6 +1190,7 @@ const year = new Date().getFullYear();
 					order: 0;
 					grid-column: 1;
 					grid-row: 1 / span 2;
+					align-self: stretch;
 				}
 
 				.main-content-column {
@@ -1209,12 +1210,14 @@ const year = new Date().getFullYear();
 			@media (min-width: 1280px) {
 				.main-grid {
 					grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--sidebar-width);
+					align-items: stretch;
 					gap: 1.25rem;
 				}
 
 				:global(#sidebar-left) {
 					grid-column: 1;
 					grid-row: 1;
+					align-self: stretch;
 				}
 
 				.main-content-column {
@@ -1225,6 +1228,7 @@ const year = new Date().getFullYear();
 				:global(#sidebar-right) {
 					grid-column: 3;
 					grid-row: 1;
+					align-self: stretch;
 				}
 			}
 
