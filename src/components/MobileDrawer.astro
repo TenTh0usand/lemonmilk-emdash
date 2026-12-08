@@ -1,0 +1,327 @@
+---
+interface NavItem {
+	label: string;
+	url: string;
+	target?: string | null;
+}
+
+interface Props {
+	siteTitle: string;
+	siteTagline?: string;
+	menuItems: NavItem[];
+	isLoggedIn?: boolean;
+}
+
+const {
+	siteTitle,
+	siteTagline,
+	menuItems,
+	isLoggedIn = false,
+} = Astro.props;
+---
+
+<div
+	id="site-nav-drawer"
+	class="site-drawer"
+	aria-hidden="true"
+>
+	<div id="site-drawer-scrim" class="site-drawer__scrim" aria-hidden="true"></div>
+	<div
+		class="site-drawer__panel"
+		role="dialog"
+		aria-modal="true"
+		aria-label={`${siteTitle} navigation`}
+	>
+		<div class="site-drawer__brand">
+			<div class="site-drawer__brand-row">
+				<div>
+					<div class="site-drawer__title">{siteTitle}</div>
+					{siteTagline && <div class="site-drawer__subtitle">{siteTagline}</div>}
+				</div>
+				<button
+					id="site-drawer-close"
+					type="button"
+					class="site-drawer__close m3-state-layer"
+					aria-label="Close navigation menu"
+				>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M18 6 6 18M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
+		</div>
+
+		<nav class="site-drawer__nav" aria-label="Mobile navigation">
+			{
+				menuItems.map((item) => (
+					<a
+						href={item.url}
+						target={item.target || undefined}
+						rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+						class="site-drawer__item m3-state-layer"
+						data-drawer-link
+					>
+						<span class="site-drawer__item-label">{item.label}</span>
+					</a>
+				))
+			}
+
+			<a href="/search" class="site-drawer__item m3-state-layer" data-drawer-link>
+				<span class="site-drawer__item-label">Search</span>
+			</a>
+
+			<a href="/rss.xml" class="site-drawer__item m3-state-layer">
+				<span class="site-drawer__item-label">RSS Feed</span>
+			</a>
+
+			{
+				isLoggedIn && (
+					<a href="/_emdash/admin" class="site-drawer__item m3-state-layer">
+						<span class="site-drawer__item-label">Admin</span>
+					</a>
+				)
+			}
+		</nav>
+
+		<div class="site-drawer__footer">
+			<div class="site-drawer__setting-row">
+				<span class="site-drawer__setting-label">Theme</span>
+				<div class="theme-switcher" role="group" aria-label="Color theme">
+					<button
+						type="button"
+						class="theme-btn"
+						data-theme="light"
+						aria-label="Light theme"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<circle cx="12" cy="12" r="4"></circle>
+							<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+						</svg>
+					</button>
+					<button
+						type="button"
+						class="theme-btn"
+						data-theme="dark"
+						aria-label="Dark theme"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+						</svg>
+					</button>
+					<button
+						type="button"
+						class="theme-btn"
+						data-theme="system"
+						aria-label="System theme"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<rect x="2" y="3" width="20" height="14" rx="2"></rect>
+							<path d="M8 21h8M12 17v4" />
+						</svg>
+					</button>
+				</div>
+			</div>
+
+			<div class="site-drawer__setting-row">
+				<span class="site-drawer__setting-label">Reduce motion</span>
+				<button
+					type="button"
+					class="motion-pill-btn m3-state-layer"
+					data-motion-toggle
+					aria-pressed="false"
+				>
+					Toggle
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<style>
+	.site-drawer {
+		position: fixed;
+		inset: 0;
+		z-index: 90;
+		visibility: hidden;
+		pointer-events: none;
+	}
+
+	.site-drawer--open {
+		visibility: visible;
+		pointer-events: auto;
+	}
+
+	.site-drawer__scrim {
+		position: absolute;
+		inset: 0;
+		background: rgb(0 0 0 / 0.36);
+		opacity: 0;
+		transition: opacity var(--m3e-duration-medium) var(--m3e-easing-standard);
+	}
+
+	.site-drawer--open .site-drawer__scrim {
+		opacity: 1;
+	}
+
+	.site-drawer__panel {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		inset-inline-start: 0;
+		display: flex;
+		flex-direction: column;
+		width: 340px;
+		max-width: 85vw;
+		background: var(--surface-container-low);
+		color: var(--on-surface);
+		border-radius: 0 var(--shape-corner-xl) var(--shape-corner-xl) 0;
+		box-shadow: var(--m3e-elevation-4);
+		transform: translateX(-100%);
+		transition: transform var(--m3e-duration-long) var(--m3e-easing-emphasized-decelerate);
+	}
+
+	.site-drawer--open .site-drawer__panel {
+		transform: translateX(0);
+	}
+
+	.site-drawer__brand {
+		padding: 1.25rem 1.25rem 0.75rem;
+		border-bottom: 1px solid var(--color-border-subtle);
+	}
+
+	.site-drawer__brand-row {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.site-drawer__title {
+		font-size: 1.1875rem;
+		font-weight: 700;
+		color: var(--on-surface);
+	}
+
+	.site-drawer__subtitle {
+		margin-top: 0.25rem;
+		font-size: 0.8125rem;
+		color: var(--on-surface-variant);
+	}
+
+	.site-drawer__close {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+		width: 2.25rem;
+		height: 2.25rem;
+		border: 0;
+		border-radius: var(--shape-corner-full);
+		background: transparent;
+		color: var(--on-surface-variant);
+		cursor: pointer;
+	}
+
+	.site-drawer__close svg {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+
+	.site-drawer__nav {
+		flex: 1;
+		overflow-y: auto;
+		padding: 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+
+	.site-drawer__item {
+		display: flex;
+		align-items: center;
+		min-height: 3.125rem;
+		padding: 0 1rem;
+		border-radius: var(--shape-corner-full);
+		color: var(--on-surface-variant);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.site-drawer__item--active {
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+
+	.site-drawer__footer {
+		padding: 0.875rem 1.25rem 1.25rem;
+		border-top: 1px solid var(--color-border-subtle);
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.site-drawer__setting-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+
+	.site-drawer__setting-label {
+		font-size: 0.8125rem;
+		font-weight: 500;
+		color: var(--on-surface-variant);
+	}
+
+	.motion-pill-btn {
+		height: 2rem;
+		padding: 0 0.875rem;
+		border: 1px solid var(--outline-variant);
+		border-radius: var(--shape-corner-full);
+		background: var(--surface-container);
+		color: var(--on-surface);
+		font: inherit;
+		font-size: 0.75rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.motion-pill-btn.is-active {
+		background: var(--primary-container);
+		color: var(--on-primary-container);
+		border-color: transparent;
+	}
+</style>

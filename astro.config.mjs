@@ -3,6 +3,7 @@ import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
 import { defineConfig, fontProviders } from "astro/config";
 import emdash from "emdash/astro";
+import { Features } from "lightningcss";
 
 export default defineConfig({
 	output: "server",
@@ -10,6 +11,17 @@ export default defineConfig({
 	image: {
 		layout: "constrained",
 		responsiveStyles: true,
+	},
+	vite: {
+		css: {
+			// Keep light-dark() native so the theme switcher works in
+			// production. For older browsers, Lightning CSS otherwise rewrites
+			// it into variables that follow only prefers-color-scheme, which the
+			// :root.light / :root.dark color-scheme rules in Base.astro can't
+			// reach. Browsers without light-dark() get the light fallback in
+			// tokens.css.
+			lightningcss: { exclude: Features.LightDark },
+		},
 	},
 	integrations: [
 		react(),
@@ -21,16 +33,16 @@ export default defineConfig({
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: "Inter",
+			name: "Outfit",
 			cssVariable: "--font-body",
 			weights: [400, 500, 600, 700],
-			fallbacks: ["sans-serif"],
+			fallbacks: ["PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "sans-serif"],
 		},
 		{
 			provider: fontProviders.google(),
 			name: "JetBrains Mono",
 			cssVariable: "--font-mono",
-			weights: [400, 500],
+			weights: [400, 500, 600],
 			fallbacks: ["monospace"],
 		},
 	],

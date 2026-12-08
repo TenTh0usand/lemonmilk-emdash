@@ -8,14 +8,12 @@ import Base from "../layouts/Base.astro";
 import PostCard from "../components/PostCard.astro";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 
-// Limit to what we render (1 featured + 6 grid). The DB does the slicing
-// instead of fetching every post and discarding the tail in JS.
 const POSTS_PER_PAGE = 7;
 
 const [{ entries: posts, cacheHint }, settings] = await Promise.all([
 	getEmDashCollection("posts", {
 		orderBy: { published_at: "desc" },
-		limit: POSTS_PER_PAGE + 1, // +1 to detect "view all" need
+		limit: POSTS_PER_PAGE + 1,
 	}),
 	getSiteSettings(),
 ]);
@@ -23,143 +21,155 @@ const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings);
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
-// Trim the lookahead post used to detect overflow
 const visiblePosts = posts.slice(0, POSTS_PER_PAGE);
 const hasMorePosts = posts.length > POSTS_PER_PAGE;
 
-// Find the first post with a featured image for the hero
 const featuredPost = visiblePosts.find((p) => p.data.featured_image);
 const featuredIndex = featuredPost ? visiblePosts.indexOf(featuredPost) : -1;
 
-// Get remaining posts (exclude featured if found, limit to 6 for grid)
 const gridPosts = visiblePosts
 	.filter((_, i) => i !== featuredIndex)
 	.slice(0, 6);
 
-// Single batched query for tags across the featured post + grid posts.
-// Avoids the N+1 pattern of calling getEntryTerms() per entry.
-// Bylines are already hydrated on entry.data.bylines by getEmDashCollection.
-const tagEntryIds = [
+const entryIds = [
 	...(featuredPost ? [featuredPost.data.id] : []),
 	...gridPosts.map((p) => p.data.id),
 ];
-const tagsByEntry = await getTermsForEntries("posts", tagEntryIds, "tag");
+
+const [tagsByEntry, catsByEntry] = await Promise.all([
+	getTermsForEntries("posts", entryIds, "tag"),
+	getTermsForEntries("posts", entryIds, "category"),
+]);
+
+const mapTerms = (terms: Array<{ slug: string; label: string }> | undefined) =>
+	(terms ?? []).map((t) => ({ slug: t.slug, label: t.label }));
 
 const featuredTags = featuredPost
-	? (tagsByEntry.get(featuredPost.data.id) ?? []).map((t) => ({
-			slug: t.slug,
-			label: t.label,
-		}))
+	? mapTerms(tagsByEntry.get(featuredPost.data.id))
 	: [];
+const featuredCategory = featuredPost
+	? (mapTerms(catsByEntry.get(featuredPost.data.id))[0] ?? null)
+	: null;
 
-const gridPostsWithTags = gridPosts.map((post) => ({
+const streamPosts = gridPosts.map((post) => ({
 	post,
-	tags: (tagsByEntry.get(post.data.id) ?? []).map((t) => ({
-		slug: t.slug,
-		label: t.label,
-	})),
+	tags: mapTerms(tagsByEntry.get(post.data.id)),
+	category: mapTerms(catsByEntry.get(post.data.id))[0] ?? null,
 }));
 ---
 
 <Base title={siteTitle} description={siteTagline}>
-	<header class="band intro">
-		<div class="frame home-intro">
-			<div>
-				<p class="eyebrow">Blog</p>
-				<h1 class="intro__title">{siteTitle}</h1>
-				{siteTagline && <p class="intro__subtitle">{siteTagline}</p>}
-			</div>
+	<header class="m3-card page-banner" data-reveal="hero">
+		<div class="page-banner__content">
+			<p class="eyebrow">Blog</p>
+			<h1 class="page-banner__title">
+				<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
+				<span>{siteTitle}</span>
+			</h1>
+			{siteTagline && <p class="page-banner__lead">{siteTagline}</p>}
+		</div>
+		<div class="page-banner__actions">
+			<a href="/posts" class="btn btn--tonal btn--sm">
+				All posts
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M5 12h14" />
+					<path d="m12 5 7 7-7 7" />
+				</svg>
+			</a>
 			<a
 				href="/rss.xml"
 				type="application/rss+xml"
-				class="btn btn--ghost btn--sm home-intro__rss"
+				class="btn btn--ghost btn--sm"
 			>
 				<svg
 					viewBox="0 0 24 24"
 					fill="none"
 					stroke="currentColor"
-					stroke-width="1.75"
+					stroke-width="1.8"
 					stroke-linecap="round"
 					stroke-linejoin="round"
 					aria-hidden="true"
 				>
-					<path d="M4 11a9 9 0 0 1 9 9"></path>
-					<path d="M4 4a16 16 0 0 1 16 16"></path>
-					<circle cx="5" cy="19" r="1"></circle>
+					<path d="M4 11a9 9 0 0 1 9 9" />
+					<path d="M4 4a16 16 0 0 1 16 16" />
+					<circle cx="5" cy="19" r="1" />
 				</svg>
-				RSS feed
+				RSS
 			</a>
 		</div>
 	</header>
 
 	{
 		posts.length === 0 ? (
-			<section class="band section">
-				<div class="frame">
-					<div class="empty-state">
-						<h2 class="empty-state__title">No posts yet</h2>
-						<p class="empty-state__text">
-							Create your first post in the admin panel.
-						</p>
-						<div class="empty-state__actions">
-							<a href="/_emdash/admin/content/posts/new" class="btn">
-								Create a post
-							</a>
-						</div>
+			<section class="m3-card" data-reveal>
+				<div class="empty-state">
+					<h2 class="empty-state__title">No posts yet</h2>
+					<p class="empty-state__text">
+						Create your first post in the admin panel.
+					</p>
+					<div class="empty-state__actions">
+						<a href="/_emdash/admin/content/posts/new" class="btn">
+							Create a post
+						</a>
 					</div>
 				</div>
 			</section>
 		) : (
 			<>
 				{featuredPost && (
-					<section class="band section">
-						<div class="frame">
-							<PostCard
-								post={featuredPost}
-								tags={featuredTags}
-								variant="feature"
-								headingLevel={2}
-								priority
-							/>
-						</div>
-					</section>
+					<PostCard
+						post={featuredPost}
+						tags={featuredTags}
+						category={featuredCategory}
+						variant="feature"
+						headingLevel={2}
+						priority
+					/>
 				)}
 
-				{gridPostsWithTags.length > 0 && (
-					<section class="band section" aria-labelledby="latest-posts">
-						<div class="frame">
-							<div class="section-head">
-								<h2 id="latest-posts" class="section-head__title">
-									Latest posts
-								</h2>
-								{hasMorePosts && (
-									<a href="/posts" class="arrow-link">
-										View all<span class="sr-only"> posts</span>
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.75"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
-										>
-											<path d="M5 12h14" />
-											<path d="m12 5 7 7-7 7" />
-										</svg>
-									</a>
-								)}
-							</div>
-							<div class="post-grid">
-								{gridPostsWithTags.map(({ post, tags }) => (
-									<PostCard
-										post={post}
-										tags={tags}
-										variant="card"
-										headingLevel={3}
-									/>
-								))}
-							</div>
+				{streamPosts.length > 0 && (
+					<section class="stream-section" aria-labelledby="latest-posts">
+						<div class="stream-head" data-reveal>
+							<h2 id="latest-posts" class="stream-head__title">
+								<span class="m3-accent-bar m3-accent-bar--small" aria-hidden="true"></span>
+								<span>Latest posts</span>
+							</h2>
+							{hasMorePosts && (
+								<a href="/posts" class="arrow-link">
+									View all<span class="sr-only"> posts</span>
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<path d="M5 12h14" />
+										<path d="m12 5 7 7-7 7" />
+									</svg>
+								</a>
+							)}
+						</div>
+						<div class="post-stream">
+							{streamPosts.map(({ post, tags, category }) => (
+								<PostCard
+									post={post}
+									tags={tags}
+									category={category}
+									variant="row"
+									headingLevel={3}
+								/>
+							))}
 						</div>
 					</section>
 				)}
@@ -169,26 +179,71 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 </Base>
 
 <style>
-	.home-intro {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: end;
-		gap: var(--spacing-6) var(--spacing-8);
+	.page-banner {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1rem 1.5rem;
+		padding: 1.375rem 1.5rem;
 	}
 
-	/* Lifts the pill from the line box's bottom onto the last line's baseline */
-	.home-intro__rss {
-		margin-block-end: var(--spacing-2);
+	.page-banner__content {
+		min-width: 0;
+		flex: 1 1 18rem;
 	}
 
-	@media (max-width: 720px) {
-		.home-intro {
-			grid-template-columns: minmax(0, 1fr);
-		}
+	.page-banner__title {
+		display: flex;
+		align-items: center;
+		gap: 0.625rem;
+		margin-top: 0.375rem;
+		font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.25rem);
+		font-weight: 700;
+		color: var(--on-surface);
+	}
 
-		.home-intro__rss {
-			justify-self: start;
-			margin-block-end: 0;
-		}
+	.page-banner__lead {
+		margin-top: 0.375rem;
+		font-size: 0.9375rem;
+		color: var(--on-surface-variant);
+		max-width: 56ch;
+	}
+
+	.page-banner__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.stream-section {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+	}
+
+	.stream-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-inline: 0.25rem;
+	}
+
+	.stream-head__title {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 1.125rem;
+		font-weight: 700;
+		color: var(--on-surface);
+	}
+
+	.post-stream {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
 	}
 </style>

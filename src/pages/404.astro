@@ -3,17 +3,20 @@ import Base from "../layouts/Base.astro";
 ---
 
 <Base title="Page not found">
-	<section class="band not-found">
+	<section class="m3-card not-found" data-reveal="hero">
 		<div class="not-found__backdrop" aria-hidden="true"></div>
-		<div class="frame not-found__inner">
+		<div class="not-found__inner">
 			<p class="eyebrow not-found__code">Error 404</p>
-			<h1 class="intro__title">Page not found</h1>
-			<p class="intro__lead">
+			<h1 class="not-found__title">
+				<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
+				<span>Page not found</span>
+			</h1>
+			<p class="not-found__lead">
 				The page you’re looking for doesn’t exist or may have moved.
 			</p>
 			<div class="not-found__actions">
 				<a href="/" class="btn">Go home</a>
-				<a href="/posts" class="btn btn--ghost">Browse posts</a>
+				<a href="/posts" class="btn btn--tonal">Browse posts</a>
 			</div>
 			<form
 				method="get"
@@ -28,13 +31,14 @@ import Base from "../layouts/Base.astro";
 					viewBox="0 0 24 24"
 					fill="none"
 					stroke="currentColor"
-					stroke-width="1.75"
+					stroke-width="1.8"
 					stroke-linecap="round"
 					stroke-linejoin="round"
 					aria-hidden="true"
-					><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"
-					></path></svg
 				>
+					<circle cx="11" cy="11" r="7"></circle>
+					<path d="m20 20-3.5-3.5"></path>
+				</svg>
 				<input
 					id="not-found-query"
 					class="not-found__search-input"
@@ -51,7 +55,7 @@ import Base from "../layouts/Base.astro";
 						viewBox="0 0 24 24"
 						fill="none"
 						stroke="currentColor"
-						stroke-width="1.75"
+						stroke-width="2"
 						stroke-linecap="round"
 						stroke-linejoin="round"
 						aria-hidden="true"
@@ -67,7 +71,10 @@ import Base from "../layouts/Base.astro";
 
 <style>
 	.not-found {
-		padding-block: clamp(4rem, 2.5rem + 6vw, 8rem);
+		position: relative;
+		overflow: hidden;
+		padding: clamp(2.5rem, 1.5rem + 4vw, 5rem) clamp(1.25rem, 1rem + 2vw, 2.5rem);
+		min-width: 0;
 	}
 
 	.not-found__backdrop {
@@ -75,16 +82,17 @@ import Base from "../layouts/Base.astro";
 		inset: 0;
 		background-image: radial-gradient(
 			circle,
-			var(--color-border-strong) 1px,
+			var(--outline-variant) 1px,
 			transparent 1.5px
 		);
 		background-position: center;
 		background-size: 16px 16px;
 		mask-image: radial-gradient(
-			ellipse 46% 58% at 50% 50%,
+			ellipse 55% 60% at 50% 50%,
 			#000 15%,
-			transparent 75%
+			transparent 78%
 		);
+		opacity: 0.65;
 		pointer-events: none;
 	}
 
@@ -94,81 +102,93 @@ import Base from "../layouts/Base.astro";
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
+		min-width: 0;
 	}
 
 	.not-found__code {
 		display: inline-flex;
 		align-items: center;
-		gap: var(--spacing-2);
-		min-height: 28px;
-		padding: 2px 12px;
-		border-radius: var(--radius-full);
-		background: var(--color-surface);
-		box-shadow:
-			inset 0 0 0 1px var(--color-border),
-			var(--shadow-sm);
-		color: var(--color-text-secondary);
+		gap: 0.5rem;
+		min-height: 1.875rem;
+		padding: 0.125rem 0.875rem;
+		border-radius: var(--shape-corner-full);
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
 	}
 
 	.not-found__code::before {
 		content: "";
 		width: 6px;
 		height: 6px;
-		border-radius: var(--radius-full);
-		background: var(--color-muted);
+		border-radius: var(--shape-corner-full);
+		background: var(--primary);
 	}
 
-	.not-found__inner .intro__lead {
+	.not-found__title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.625rem;
+		margin-top: 1rem;
+		font-size: clamp(1.75rem, 1.35rem + 1.5vw, 2.5rem);
+		font-weight: 700;
+		color: var(--on-surface);
+	}
+
+	.not-found__lead {
+		margin-top: 0.625rem;
 		max-width: 40ch;
 		text-wrap: balance;
+		font-size: 1rem;
+		color: var(--on-surface-variant);
 	}
 
 	.not-found__actions {
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: var(--spacing-3);
-		margin-top: var(--spacing-8);
+		gap: 0.75rem;
+		margin-top: 1.75rem;
 	}
 
 	.not-found__search {
 		position: relative;
-		width: min(100%, 340px);
-		margin-top: var(--spacing-6);
+		width: min(100%, 22rem);
+		margin-top: 1.5rem;
 	}
 
 	.not-found__search-icon {
 		position: absolute;
-		inset-inline-start: 16px;
+		inset-inline-start: 1rem;
 		top: 50%;
-		width: 16px;
-		height: 16px;
+		width: 1rem;
+		height: 1rem;
 		translate: 0 -50%;
-		color: var(--color-muted);
+		color: var(--on-surface-variant);
 		pointer-events: none;
 	}
 
 	.not-found__search-input {
 		display: block;
 		width: 100%;
-		height: 44px;
+		height: 2.875rem;
 		padding-block: 0;
-		padding-inline: 42px 48px;
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-full);
-		background: var(--color-surface);
-		color: var(--color-text);
+		padding-inline: 2.625rem 3.125rem;
+		border: 1px solid var(--outline-variant);
+		border-radius: var(--shape-corner-full);
+		background: var(--surface-container-low);
+		color: var(--on-surface);
 		font: inherit;
 		font-size: var(--font-size-base);
 		-webkit-appearance: none;
 		appearance: none;
 		transition:
-			border-color var(--transition-fast),
-			box-shadow var(--transition-fast);
+			border-color var(--m3e-duration-short) var(--m3e-easing-standard),
+			background-color var(--m3e-duration-short) var(--m3e-easing-standard),
+			box-shadow var(--m3e-duration-short) var(--m3e-easing-standard);
 	}
 
 	.not-found__search-input::placeholder {
-		color: var(--color-muted);
+		color: var(--on-surface-variant);
 	}
 
 	.not-found__search-input::-webkit-search-cancel-button {
@@ -177,22 +197,22 @@ import Base from "../layouts/Base.astro";
 	}
 
 	.not-found__search-input:hover {
-		border-color: var(--color-border-strong);
+		border-color: var(--outline);
 	}
 
-	/* Transparent rather than none so forced-colors mode still draws a ring */
 	.not-found__search-input:focus {
 		outline: 2px solid transparent;
-		border-color: var(--color-muted);
+		border-color: var(--primary);
+		background: var(--surface-container-lowest);
 		box-shadow: 0 0 0 3px var(--color-brand-ring);
 	}
 
 	.not-found__search-submit {
 		position: absolute;
-		top: 6px;
-		inset-inline-end: 6px;
-		width: 32px;
-		height: 32px;
+		top: 5px;
+		inset-inline-end: 5px;
+		width: 2.25rem;
+		height: 2.25rem;
 		min-height: 0;
 		padding: 0;
 	}

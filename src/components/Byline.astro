@@ -133,7 +133,7 @@ const hidden = people.slice(max).map((person) => person.name);
 	.byline--md {
 		--avatar-size: var(--avatar-size-md);
 		gap: var(--spacing-3);
-		color: var(--color-text);
+		color: var(--on-surface);
 	}
 
 	.byline--lg {
@@ -147,7 +147,7 @@ const hidden = people.slice(max).map((person) => person.name);
 		min-width: 0;
 		font-size: var(--font-size-sm);
 		font-weight: 500;
-		color: var(--color-text-secondary);
+		color: var(--on-surface-variant);
 	}
 
 	.byline__avatars {
@@ -159,12 +159,10 @@ const hidden = people.slice(max).map((person) => person.name);
 		flex-shrink: 0;
 		width: var(--avatar-size);
 		height: var(--avatar-size);
-		border-radius: var(--radius-full);
+		border-radius: var(--shape-corner-full);
 		object-fit: cover;
-		background: var(--color-fill);
-		box-shadow: 0 0 0 2px var(--avatar-ring, var(--color-surface));
-		outline: 1px solid var(--color-media-outline);
-		outline-offset: -1px;
+		background: var(--primary-container);
+		box-shadow: 0 0 0 2px var(--avatar-ring, var(--card-bg));
 	}
 
 	.byline__avatar + .byline__avatar {
@@ -174,11 +172,11 @@ const hidden = people.slice(max).map((person) => person.name);
 	.byline__avatar--initials {
 		display: grid;
 		place-items: center;
-		font-size: calc(var(--avatar-size) * 0.38);
-		font-weight: 600;
+		font-size: calc(var(--avatar-size) * 0.42);
+		font-weight: 700;
 		letter-spacing: 0;
 		line-height: 1;
-		color: var(--color-text-secondary);
+		color: var(--on-primary-container);
 	}
 
 	.byline__names {
@@ -189,7 +187,7 @@ const hidden = people.slice(max).map((person) => person.name);
 
 	.byline__more {
 		margin-inline-start: var(--spacing-1);
-		color: var(--color-muted);
+		color: var(--primary);
 	}
 
 	.byline-list {
@@ -217,14 +215,14 @@ const hidden = people.slice(max).map((person) => person.name);
 
 	.byline-list__name {
 		font-size: var(--font-size-sm);
-		font-weight: 500;
+		font-weight: 600;
 		line-height: var(--leading-snug);
-		color: var(--color-text);
+		color: var(--on-surface);
 	}
 
 	.byline-list__role {
 		font-size: var(--font-size-xs);
 		line-height: var(--leading-snug);
-		color: var(--color-muted);
+		color: var(--on-surface-variant);
 	}
 </style>

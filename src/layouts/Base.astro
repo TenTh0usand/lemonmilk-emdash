@@ -9,10 +9,17 @@ import {
 import { createPublicPageContext } from "emdash/page";
 import LiveSearch from "emdash/ui/search";
 import { Font } from "astro:assets";
+import { ClientRouter } from "astro:transitions";
+import LeftSidebar from "../components/LeftSidebar.astro";
+import RightSidebar from "../components/RightSidebar.astro";
+import FloatingControls from "../components/FloatingControls.astro";
+import MobileDrawer from "../components/MobileDrawer.astro";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import "../styles/tokens.css";
 import "../styles/theme.css";
+import "../styles/toc.css";
+import "../styles/motion.css";
 
 interface Props {
 	title: string;
@@ -27,6 +34,10 @@ interface Props {
 	author?: string | null;
 	/** Pass content reference for plugin page contributions on content pages */
 	content?: { collection: string; id: string; slug?: string | null };
+	/** Post detail enhancements (Floating TOC, Reading progress, Comments FAB) */
+	isPostPage?: boolean;
+	hasHeadings?: boolean;
+	hasComments?: boolean;
 }
 
 const {
@@ -41,7 +52,11 @@ const {
 	modifiedTime,
 	author,
 	content,
+	isPostPage = false,
+	hasHeadings = false,
+	hasComments = false,
 } = Astro.props;
+
 const [settingsResult, menuResult] = await Promise.all([
 	getSiteSettingsWithCacheHint(),
 	getMenuWithCacheHint("primary"),
@@ -63,8 +78,6 @@ const fullTitle = titleIncludesSiteName ? title : `${title} — ${siteTitle}`;
 const menu = menuResult.data;
 const menuItems = menu?.items ?? [];
 
-// Build public page context for plugin contributions
-// SEO data is passed here and rendered securely by EmDashHead
 const pageCtx = createPublicPageContext({
 	Astro,
 	kind: content ? "content" : "custom",
@@ -80,13 +93,11 @@ const pageCtx = createPublicPageContext({
 	siteName: siteTitle,
 });
 
-// Check if user is logged in (for showing admin link)
 const isLoggedIn = !!Astro.locals.user;
 
 const TRAILING_SLASH = /\/$/;
 const currentPath = Astro.url.pathname.replace(TRAILING_SLASH, "") || "/";
 
-/** "page" for the current page, "true" for its parent section (e.g. Posts on a post). */
 function navCurrent(url: string): "page" | "true" | undefined {
 	let target: URL;
 	try {
@@ -103,7 +114,6 @@ function navCurrent(url: string): "page" | "true" | undefined {
 }
 
 const lang = getSiteLocale() ?? "en";
-const monogram = [...siteTitle.trim()][0]?.toUpperCase() ?? "";
 const year = new Date().getFullYear();
 ---
 
@@ -116,6 +126,7 @@ const year = new Date().getFullYear();
 		<Font cssVariable="--font-mono" />
 		<title>{fullTitle}</title>
 		<EmDashHead page={pageCtx} />
+		<ClientRouter />
 		<link
 			rel="alternate"
 			type="application/rss+xml"
@@ -123,24 +134,63 @@ const year = new Date().getFullYear();
 			href="/rss.xml"
 		/>
 		<script is:inline>
-			// Apply an explicit theme choice immediately to prevent flash.
-			// With no cookie, color-scheme: light dark follows the OS.
+			// Restore theme, motion-ready, and motion-reduced before first paint
 			(function () {
+				var root = document.documentElement;
+				root.classList.add("motion-ready");
 				var row = document.cookie.split("; ").find(function (item) {
 					return item.startsWith("theme=");
 				});
 				var theme = row ? row.slice(6) : null;
 				if (theme === "dark" || theme === "light") {
-					document.documentElement.classList.add(theme);
+					root.classList.add(theme);
+				}
+				try {
+					if (localStorage.getItem("mc-motion") === "reduced") {
+						root.classList.add("motion-reduced");
+					}
+				} catch (e) {}
+				if (document.cookie.indexOf("motion-reduced=1") !== -1) {
+					root.classList.add("motion-reduced");
 				}
 			})();
 		</script>
 	</head>
 	<body>
 		<EmDashBodyStart page={pageCtx} />
-		<a href="#main" class="skip-link">Skip to content</a>
-		<header class="site-header">
-			<div class="frame site-header__inner">
+		<div id="route-progress" aria-hidden="true"></div>
+		{isPostPage && <div id="reading-progress" aria-hidden="true"></div>}
+
+		<a href="#main-content-column" class="skip-link">Skip to content</a>
+
+		<header
+			id="navbar"
+			class="top-app-bar"
+			transition:persist="navbar"
+			transition:name="site-navbar"
+		>
+			<div class="top-app-bar__inner">
+				<button
+					id="nav-drawer-switch"
+					type="button"
+					class="icon-btn top-app-bar__menu-btn m3-state-layer"
+					aria-label="Open navigation menu"
+					aria-expanded="false"
+					aria-controls="site-nav-drawer"
+				>
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<path d="M4 6h16M4 12h16M4 18h16" />
+					</svg>
+				</button>
+
 				<a href="/" class="brand">
 					{
 						siteLogo ? (
@@ -151,54 +201,66 @@ const year = new Date().getFullYear();
 							/>
 						) : (
 							<>
-								{monogram && (
-									<span class="brand__mark" aria-hidden="true">
-										{monogram}
-									</span>
-								)}
+								<span class="brand__pill" aria-hidden="true"></span>
 								<span class="brand__name">{siteTitle}</span>
 							</>
 						)
 					}
 				</a>
+
 				{
 					menuItems.length > 0 && (
-						<nav class="site-nav" aria-label="Main">
+						<nav class="top-app-bar__nav" aria-label="Main">
+							<span
+								id="navbar-active-indicator"
+								class="top-app-bar__indicator"
+								aria-hidden="true"
+							></span>
 							<ul>
-								{menuItems.map((item) => (
-									<li>
-										<a
-											href={item.url}
-											target={item.target}
-											rel={
-												item.target === "_blank"
-													? "noopener noreferrer"
-													: undefined
-											}
-											aria-current={navCurrent(item.url)}
-										>
-											{item.label}
-										</a>
-									</li>
-								))}
+								{menuItems.map((item) => {
+									const current = navCurrent(item.url);
+									return (
+										<li>
+											<a
+												href={item.url}
+												target={item.target}
+												rel={
+													item.target === "_blank"
+														? "noopener noreferrer"
+														: undefined
+												}
+												data-nav-link
+												aria-current={current}
+												class:list={[
+													"top-app-bar__nav-link m3-state-layer",
+													{ "top-app-bar__nav-link--active": Boolean(current) },
+												]}
+											>
+												{item.label}
+											</a>
+										</li>
+									);
+								})}
 							</ul>
 						</nav>
 					)
 				}
-				<div class="site-header__actions">
+
+				<div class="top-app-bar__actions">
 					<div class="site-search" role="search" aria-label="Site">
 						<svg
 							class="site-search__icon"
 							viewBox="0 0 24 24"
 							fill="none"
 							stroke="currentColor"
-							stroke-width="1.75"
+							stroke-width="1.8"
 							stroke-linecap="round"
 							stroke-linejoin="round"
 							aria-hidden="true"
-							><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"
-							></path></svg
 						>
+							<circle cx="11" cy="11" r="7"></circle>
+							<path d="m20 20-3.5-3.5"></path>
+						</svg>
 						<LiveSearch
 							placeholder="Search"
 							class="site-search__field"
@@ -207,30 +269,101 @@ const year = new Date().getFullYear();
 							resultClass="site-search-result"
 							collections={["posts", "pages"]}
 						/>
-						<kbd class="site-search__kbd" aria-hidden="true"
-							><span dir="ltr">⌘K</span></kbd
-						>
+						<kbd class="site-search__kbd" aria-hidden="true">
+							<span dir="ltr">⌘K</span>
+						</kbd>
 					</div>
+
 					<a
 						href="/search"
-						class="icon-btn site-search-link"
+						class="icon-btn site-search-link m3-state-layer"
 						aria-label="Search"
+						title="Search"
 					>
 						<svg
 							viewBox="0 0 24 24"
 							fill="none"
 							stroke="currentColor"
-							stroke-width="1.75"
+							stroke-width="1.8"
 							stroke-linecap="round"
 							stroke-linejoin="round"
 							aria-hidden="true"
-							><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"
-							></path></svg
 						>
+							<circle cx="11" cy="11" r="7"></circle>
+							<path d="m20 20-3.5-3.5"></path>
+						</svg>
 					</a>
+
+					<button
+						id="motion-toggle-btn"
+						type="button"
+						class="icon-btn top-app-bar__motion-btn m3-state-layer"
+						data-motion-toggle
+						aria-label="Toggle reduced motion"
+						aria-pressed="false"
+						title="Reduce motion"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M5 12h14" />
+							<path d="m12 5 7 7-7 7" />
+						</svg>
+					</button>
+
+					<div class="theme-switcher top-app-bar__theme" role="group" aria-label="Color theme">
+						<button type="button" class="theme-btn" data-theme="light" aria-label="Light">
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<circle cx="12" cy="12" r="4"></circle>
+								<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+							</svg>
+						</button>
+						<button type="button" class="theme-btn" data-theme="dark" aria-label="Dark">
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+							</svg>
+						</button>
+						<button type="button" class="theme-btn" data-theme="system" aria-label="System">
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.8"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<rect x="2" y="3" width="20" height="14" rx="2"></rect>
+								<path d="M8 21h8M12 17v4" />
+							</svg>
+						</button>
+					</div>
+
 					{
 						isLoggedIn && (
-							<a href="/_emdash/admin" class="btn btn--ghost btn--sm nav-admin">
+							<a href="/_emdash/admin" class="btn btn--tonal btn--sm nav-admin">
 								Admin
 							</a>
 						)
@@ -238,235 +371,144 @@ const year = new Date().getFullYear();
 				</div>
 			</div>
 		</header>
-		<script is:inline>
-			// Inline, so the height is set before the browser scrolls to a URL fragment
-			(function () {
-				var header = document.querySelector(".site-header");
-				function setHeight() {
-					document.documentElement.style.setProperty(
-						"--header-height",
-						header.offsetHeight + "px",
-					);
-				}
-				setHeight();
-				new ResizeObserver(setHeight).observe(header);
-			})();
-		</script>
 
-		<main id="main" tabindex="-1">
-			<slot />
-		</main>
+		<div id="page-shell" class="page-shell">
+			<div id="main-grid" class="main-grid">
+				<LeftSidebar
+					siteTitle={siteTitle}
+					siteTagline={siteTagline}
+					siteLogo={siteLogo}
+					currentPath={currentPath}
+				/>
 
-		<footer class="site-footer band">
-			<div class="frame site-footer__grid">
-				<div class="site-footer__brand">
-					<a href="/" class="brand">
-						{
-							siteLogo ? (
-								<img
-									src={siteLogo.url}
-									alt={siteLogo.alt || siteTitle}
-									class="brand__logo"
-								/>
-							) : (
-								<>
-									{monogram && (
-										<span class="brand__mark" aria-hidden="true">
-											{monogram}
-										</span>
-									)}
-									<span class="brand__name">{siteTitle}</span>
-								</>
-							)
-						}
-					</a>
-					{siteTagline && <p class="site-footer__tagline">{siteTagline}</p>}
-				</div>
-				{
-					menuItems.length > 0 && (
-						<nav class="site-footer__col" aria-labelledby="footer-navigate">
-							<h2 id="footer-navigate" class="eyebrow">
-								Navigate
-							</h2>
-							<ul class="site-footer__links">
-								{menuItems.map((item) => (
-									<li>
-										<a
-											href={item.url}
-											target={item.target}
-											rel={
-												item.target === "_blank"
-													? "noopener noreferrer"
-													: undefined
-											}
-										>
-											{item.label}
-										</a>
-									</li>
-								))}
-							</ul>
-						</nav>
-					)
-				}
-				<div class="site-footer__col">
-					<h2 class="eyebrow">Connect</h2>
-					<ul class="site-footer__links">
-						<li>
-							<a href="/rss.xml">
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.75"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-									><path d="M4 11a9 9 0 0 1 9 9"></path><path
-										d="M4 4a16 16 0 0 1 16 16"></path><circle
-										cx="5"
-										cy="19"
-										r="1"></circle></svg
-								>
-								RSS feed
-							</a>
-						</li>
-					</ul>
-				</div>
-				<div class="site-footer__col site-footer__widgets">
-					<WidgetArea name="footer" />
-				</div>
-			</div>
-			<div class="band site-footer__bottom">
-				<div class="frame site-footer__bottom-inner">
-					<p class="site-footer__meta">
-						{`© ${year} ${siteTitle}.`} Powered by{" "}
-						<a href="https://emdashcms.com">EmDash</a>
-					</p>
-					<div class="theme-switcher" role="group" aria-label="Color theme">
-						<button
-							type="button"
-							class="theme-btn"
-							data-theme="light"
-							aria-label="Light"
-						>
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.75"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-								><circle cx="12" cy="12" r="4"></circle><path
-									d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-								></path></svg
-							>
-						</button>
-						<button
-							type="button"
-							class="theme-btn"
-							data-theme="dark"
-							aria-label="Dark"
-						>
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.75"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-								><path
-									d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
-								></path></svg
-							>
-						</button>
-						<button
-							type="button"
-							class="theme-btn"
-							data-theme="system"
-							aria-label="System"
-						>
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.75"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-								><rect x="2" y="3" width="20" height="14" rx="2"></rect><path
-									d="M8 21h8M12 17v4"></path></svg
-							>
-						</button>
+				<main
+					id="main-content-column"
+					class="main-content-column"
+					tabindex="-1"
+					transition:name="main-content"
+				>
+					<div class="main-stream">
+						<slot />
 					</div>
-				</div>
+
+					<footer class="m3-card site-footer" data-reveal>
+						<div class="site-footer__inner">
+							<div class="site-footer__top">
+								<div class="site-footer__brand">
+									<a href="/" class="brand brand--footer">
+										<span class="brand__pill" aria-hidden="true"></span>
+										<span class="brand__name">{siteTitle}</span>
+									</a>
+									{siteTagline && <p class="site-footer__tagline">{siteTagline}</p>}
+								</div>
+
+								<div class="site-footer__cols">
+									{
+										menuItems.length > 0 && (
+											<nav aria-labelledby="footer-navigate">
+												<h2 id="footer-navigate" class="site-footer__heading">Navigate</h2>
+												<ul class="site-footer__links">
+													{menuItems.map((item) => (
+														<li>
+															<a
+																href={item.url}
+																target={item.target}
+																rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+															>
+																{item.label}
+															</a>
+														</li>
+													))}
+												</ul>
+											</nav>
+										)
+									}
+									<div>
+										<h2 class="site-footer__heading">Connect</h2>
+										<ul class="site-footer__links">
+											<li>
+												<a href="/rss.xml">
+													<svg
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														stroke-width="1.8"
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														aria-hidden="true"
+													>
+														<path d="M4 11a9 9 0 0 1 9 9" />
+														<path d="M4 4a16 16 0 0 1 16 16" />
+														<circle cx="5" cy="19" r="1" />
+													</svg>
+													RSS feed
+												</a>
+											</li>
+										</ul>
+									</div>
+								</div>
+							</div>
+
+							<div class="site-footer__widgets">
+								<WidgetArea name="footer" />
+							</div>
+
+							<div class="site-footer__bottom">
+								<p class="site-footer__meta">
+									{`© ${year} ${siteTitle}.`} Powered by{" "}
+									<a href="https://emdashcms.com">EmDash</a>
+								</p>
+								<div class="theme-switcher" role="group" aria-label="Footer color theme">
+									<button type="button" class="theme-btn" data-theme="light" aria-label="Light">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											<circle cx="12" cy="12" r="4"></circle>
+											<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+										</svg>
+									</button>
+									<button type="button" class="theme-btn" data-theme="dark" aria-label="Dark">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+										</svg>
+									</button>
+									<button type="button" class="theme-btn" data-theme="system" aria-label="System">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											<rect x="2" y="3" width="20" height="14" rx="2"></rect>
+											<path d="M8 21h8M12 17v4" />
+										</svg>
+									</button>
+								</div>
+							</div>
+						</div>
+					</footer>
+				</main>
+
+				<RightSidebar showToc={isPostPage} hasHeadings={hasHeadings} />
 			</div>
-		</footer>
+		</div>
+
+		<FloatingControls
+			isPostPage={isPostPage}
+			hasHeadings={hasHeadings}
+			hasComments={hasComments}
+		/>
+
+		<MobileDrawer
+			siteTitle={siteTitle}
+			siteTagline={siteTagline}
+			menuItems={menuItems}
+			isLoggedIn={isLoggedIn}
+		/>
+
+		<div id="copy-toast" class="m3-snackbar" role="status" aria-live="polite">
+			Link copied to clipboard
+		</div>
 
 		<script>
-			// Theme switcher
-			const themeBtns =
-				document.querySelectorAll<HTMLButtonElement>(".theme-btn");
-			const root = document.documentElement;
-
-			function setCookie(
-				name: string,
-				value: string,
-				maxAge: number = 31536000,
-			) {
-				const secure = location.protocol === "https:" ? "; Secure" : "";
-				if (value === "") {
-					document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax${secure}`;
-				} else {
-					document.cookie = `${name}=${value}; path=/; max-age=${maxAge}; SameSite=Lax${secure}`;
-				}
-			}
-
-			function setTheme(theme: string) {
-				if (theme === "system") {
-					setCookie("theme", "");
-					root.classList.remove("light", "dark");
-				} else {
-					setCookie("theme", theme);
-					root.classList.remove("light", "dark");
-					root.classList.add(theme);
-				}
-				updateActiveBtn(theme);
-			}
-
-			function updateActiveBtn(theme: string) {
-				themeBtns.forEach((btn) => {
-					const active = btn.dataset.theme === theme;
-					btn.classList.toggle("active", active);
-					btn.setAttribute("aria-pressed", String(active));
-				});
-			}
-
-			function getStoredTheme(): string {
-				const row = document.cookie
-					.split("; ")
-					.find((item) => item.startsWith("theme="));
-				return row?.slice(6) || "system";
-			}
-
-			// Initialize
-			const storedTheme = getStoredTheme();
-			setTheme(storedTheme);
-
-			themeBtns.forEach((btn) => {
-				btn.addEventListener("click", () => {
-					setTheme(btn.dataset.theme || "system");
-				});
-			});
+			import { initMotionRuntime } from "../utils/motion";
+			initMotionRuntime();
 		</script>
 
 		<style is:global>
-			/*
-			 * Establish layer order: "base" has lower priority than unlayered
-			 * styles, so theme.css overrides always win regardless of source
-			 * order in the bundled CSS.
-			 */
 			@layer base;
 
 			@layer base {
@@ -498,14 +540,6 @@ const year = new Date().getFullYear();
 					padding: 0;
 				}
 
-				/*
-				 * Design tokens live in src/styles/tokens.css. Colors are
-				 * defined with light-dark(); these rules pin the scheme when
-				 * the footer switcher sets an explicit choice. With no class,
-				 * color-scheme: light dark follows the OS preference. The
-				 * @supports guard keeps the toggle from forcing dark UA form
-				 * controls on browsers stuck on the plain-light fallback.
-				 */
 				@supports (color: light-dark(#000, #fff)) {
 					:root.light {
 						color-scheme: light;
@@ -518,19 +552,14 @@ const year = new Date().getFullYear();
 
 				html {
 					scroll-behavior: smooth;
+					scrollbar-gutter: stable;
+					overflow-x: clip;
 					-webkit-text-size-adjust: 100%;
 				}
 
-				/*
-				 * Fragment targets clear the sticky header. Not a scroll-padding
-				 * on html: that also applies to the search field inside the
-				 * header, and the page scrolls on every keystroke.
-				 * --header-height is measured by a script, since the header
-				 * grows when the menu wraps.
-				 */
 				:target {
 					scroll-margin-block-start: calc(
-						var(--header-height, var(--nav-height)) + var(--spacing-6)
+						var(--header-height, var(--nav-height)) + 1.5rem
 					);
 				}
 
@@ -538,57 +567,25 @@ const year = new Date().getFullYear();
 					display: flex;
 					flex-direction: column;
 					min-height: 100vh;
+					overflow-x: clip;
 					font-family: var(--font-body);
 					font-size: var(--font-size-base);
 					line-height: var(--leading-normal);
-					color: var(--color-text);
-					background: var(--color-bg);
+					color: var(--on-surface);
+					background: var(--page-bg);
 					-webkit-font-smoothing: antialiased;
 					-moz-osx-font-smoothing: grayscale;
-				}
-
-				/*
-				 * The frame rails: two hairlines that run the full height of
-				 * the page at the edges of the content frame. Fixed and behind
-				 * everything, so any surface with a background covers them.
-				 */
-				body::before {
-					content: "";
-					position: fixed;
-					inset-block: 0;
-					inset-inline: 0;
-					z-index: -1;
-					width: var(--frame-width);
-					margin-inline: auto;
-					border-inline: 1px solid var(--color-border);
-					pointer-events: none;
-				}
-
-				main {
-					flex: 1;
+					transition:
+						background-color var(--m3e-duration-medium) var(--m3e-easing-standard),
+						color var(--m3e-duration-short) var(--m3e-easing-standard);
 				}
 
 				main:focus {
 					outline: none;
 				}
 
-				a:where(:not([class*="emdash"]):not([class*="ec-"])) {
-					color: var(--color-brand);
-					text-decoration-line: underline;
-					text-decoration-thickness: 1px;
-					text-decoration-color: var(--color-border-strong);
-					text-underline-offset: 0.2em;
-					transition:
-						color var(--transition-fast),
-						text-decoration-color var(--transition-fast);
-				}
-
-				a:where(:not([class*="emdash"]):not([class*="ec-"])):hover {
-					text-decoration-color: currentColor;
-				}
-
 				:where(:not([class*="emdash"]):not([class*="ec-"])):focus-visible {
-					outline: 2px solid var(--color-brand);
+					outline: 2px solid var(--primary);
 					outline-offset: 2px;
 				}
 
@@ -612,40 +609,9 @@ const year = new Date().getFullYear();
 					overflow-wrap: break-word;
 				}
 
-				h1 {
-					font-weight: var(--font-weight-display);
-					letter-spacing: var(--tracking-tight);
-				}
-
-				p {
-					text-wrap: pretty;
-				}
-
 				kbd {
 					font-family: var(--font-mono);
 				}
-
-				@media (max-width: 640px) {
-					:target {
-						scroll-margin-block-start: var(--spacing-6);
-					}
-				}
-
-				@media (prefers-reduced-motion: reduce) {
-					html {
-						scroll-behavior: auto;
-					}
-
-					*,
-					*::before,
-					*::after {
-						transition-duration: 0.01ms !important;
-						animation-duration: 0.01ms !important;
-						animation-iteration-count: 1 !important;
-					}
-				}
-
-				/* Shared building blocks used by every page */
 
 				.sr-only {
 					position: absolute;
@@ -663,13 +629,13 @@ const year = new Date().getFullYear();
 					position: fixed;
 					top: var(--spacing-2);
 					inset-inline-start: var(--spacing-2);
-					z-index: 200;
+					z-index: 250;
 					padding: var(--spacing-2) var(--spacing-4);
-					border-radius: var(--radius-full);
-					background: var(--color-brand);
-					color: var(--color-on-brand);
+					border-radius: var(--shape-corner-full);
+					background: var(--primary);
+					color: var(--on-primary);
 					font-size: var(--font-size-sm);
-					font-weight: 500;
+					font-weight: 600;
 					text-decoration: none;
 					translate: 0 calc(-100% - var(--spacing-4));
 					transition: translate var(--transition-fast);
@@ -679,221 +645,37 @@ const year = new Date().getFullYear();
 					translate: 0 0;
 				}
 
-				/* Content frame: aligned with the rails */
-				.frame {
-					width: var(--frame-width);
-					margin-inline: auto;
-					padding-inline: var(--frame-padding);
-				}
-
-				/* A full-bleed horizontal section, ruled off with a hairline */
-				.band {
-					position: relative;
-					border-top: 1px solid var(--color-border);
-				}
-
-				/* Crosshairs where the band's rule meets the rails */
-				.band::before,
-				.band::after {
-					content: "";
-					position: absolute;
-					top: -5px;
-					width: 9px;
-					height: 9px;
-					background:
-						linear-gradient(
-								var(--color-border-strong),
-								var(--color-border-strong)
-							)
-							center / 1px 100% no-repeat,
-						linear-gradient(
-								var(--color-border-strong),
-								var(--color-border-strong)
-							)
-							center / 100% 1px no-repeat;
-					pointer-events: none;
-				}
-
-				.band::before {
-					inset-inline-start: calc((100% - var(--frame-width)) / 2 - 4px);
-				}
-
-				.band::after {
-					inset-inline-end: calc((100% - var(--frame-width)) / 2 - 4px);
-				}
-
-				main > .band:first-child {
-					border-top: 0;
-				}
-
-				main > .band:first-child::before,
-				main > .band:first-child::after {
-					content: none;
-				}
-
-				/* Vertical rhythm for content bands */
-				.section {
-					padding-block: clamp(2.5rem, 1.75rem + 2.5vw, 4rem);
-				}
-
-				/* Page intro: eyebrow, display title, optional lead */
-				.intro {
-					padding-block: clamp(3rem, 2rem + 4vw, 5.5rem)
-						clamp(2.5rem, 1.75rem + 2.5vw, 3.5rem);
-				}
-
-				.intro__title {
-					font-size: var(--font-size-display);
-					line-height: 1.05;
-					max-width: 22ch;
-				}
-
-				.intro__subtitle {
-					font-size: var(--font-size-display);
-					font-weight: var(--font-weight-display);
-					line-height: 1.05;
-					letter-spacing: var(--tracking-tight);
-					color: var(--color-muted);
-					max-width: 22ch;
-					text-wrap: balance;
-					overflow-wrap: break-word;
-				}
-
-				.intro__lead {
-					margin-top: var(--spacing-5);
-					font-size: var(--font-size-lg);
-					line-height: var(--leading-normal);
-					color: var(--color-text-secondary);
-					max-width: 60ch;
-					overflow-wrap: break-word;
-				}
-
-				.eyebrow + .intro__title {
-					margin-top: var(--spacing-4);
-				}
-
-				/* Mono uppercase label */
 				.eyebrow {
 					font-family: var(--font-mono);
 					font-size: var(--font-size-label);
-					font-weight: 500;
+					font-weight: 600;
 					line-height: var(--leading-snug);
 					letter-spacing: var(--tracking-wider);
 					text-transform: uppercase;
-					color: var(--color-muted);
+					color: var(--primary);
 				}
 
-				/* Section heading row: title on the start side, link on the end */
-				.section-head {
-					display: flex;
-					align-items: baseline;
-					justify-content: space-between;
-					gap: var(--spacing-4);
-					margin-bottom: var(--spacing-6);
-				}
-
-				.section-head__title {
-					font-size: var(--font-size-xl);
-				}
-
-				.arrow-link {
-					display: inline-flex;
-					align-items: center;
-					gap: var(--spacing-1);
-					font-size: var(--font-size-sm);
-					font-weight: 500;
-					color: var(--color-text-secondary);
-					text-decoration: none;
-					white-space: nowrap;
-					transition: color var(--transition-fast);
-				}
-
-				.arrow-link:hover {
-					color: var(--color-text);
-				}
-
-				.arrow-link svg {
-					width: 16px;
-					height: 16px;
-					transition: translate var(--transition-fast);
-				}
-
-				.arrow-link:hover svg {
-					translate: 2px 0;
-				}
-
-				:dir(rtl) .arrow-link svg {
-					scale: -1 1;
-				}
-
-				:dir(rtl) .arrow-link:hover svg {
-					translate: -2px 0;
-				}
-
-				/* Tag pills */
-				.chips {
-					display: flex;
-					flex-wrap: wrap;
-					gap: var(--spacing-2);
-					list-style: none;
-					padding: 0;
-				}
-
-				.chips > li {
-					min-width: 0;
-					max-width: 100%;
-				}
-
-				.chip {
-					display: inline-block;
-					max-width: 100%;
-					overflow: hidden;
-					padding: var(--tag-padding-y) 10px;
-					border-radius: var(--radius-full);
-					background: var(--color-surface);
-					box-shadow: inset 0 0 0 1px var(--color-border);
-					font-size: var(--font-size-xs);
-					font-weight: 500;
-					line-height: 1.375rem;
-					color: var(--color-text-secondary);
-					text-decoration: none;
-					text-overflow: ellipsis;
-					white-space: nowrap;
-					vertical-align: middle;
-					transition:
-						color var(--transition-fast),
-						box-shadow var(--transition-fast);
-				}
-
-				.chip:hover {
-					color: var(--color-text);
-					box-shadow: inset 0 0 0 1px var(--color-border-strong);
-				}
-
-				/* Pill buttons */
 				.btn {
 					display: inline-flex;
 					align-items: center;
 					justify-content: center;
-					gap: var(--spacing-2);
+					gap: 0.5rem;
 					min-height: 2.5rem;
-					padding: var(--spacing-2) var(--spacing-5);
+					padding: 0.5rem 1.25rem;
 					border: 0;
-					border-radius: var(--radius-full);
-					background: var(--color-brand);
-					color: var(--color-on-brand);
+					border-radius: var(--shape-corner-full);
+					background: var(--primary);
+					color: var(--on-primary);
 					font: inherit;
 					font-size: var(--font-size-sm);
-					font-weight: 500;
+					font-weight: 600;
 					line-height: 1;
 					white-space: nowrap;
 					text-decoration: none;
 					cursor: pointer;
 					transition:
-						background-color var(--transition-fast),
-						color var(--transition-fast),
-						box-shadow var(--transition-fast),
-						scale var(--transition-fast);
+						background-color var(--m3e-duration-short) var(--m3e-easing-standard),
+						transform var(--m3e-duration-short) var(--m3e-easing-standard);
 				}
 
 				.btn:hover {
@@ -901,251 +683,298 @@ const year = new Date().getFullYear();
 				}
 
 				.btn:active {
-					scale: 0.96;
+					transform: scale(0.96);
 				}
 
 				.btn svg {
-					width: 16px;
-					height: 16px;
+					width: 1rem;
+					height: 1rem;
 					flex-shrink: 0;
 				}
 
+				.btn--tonal {
+					background: var(--primary-container);
+					color: var(--on-primary-container);
+				}
+
+				.btn--tonal:hover {
+					background: color-mix(in oklab, var(--primary) 16%, var(--primary-container));
+				}
+
 				.btn--ghost {
-					background: var(--color-surface);
-					color: var(--color-text);
-					box-shadow:
-						inset 0 0 0 1px var(--color-border),
-						var(--shadow-sm);
+					background: var(--surface-container-low);
+					color: var(--on-surface);
+					border: 1px solid var(--outline-variant);
 				}
 
 				.btn--ghost:hover {
-					background: var(--color-surface);
-					box-shadow:
-						inset 0 0 0 1px var(--color-border-strong),
-						var(--shadow-sm);
+					background: var(--surface-container);
+					color: var(--primary);
 				}
 
 				.btn--sm {
 					min-height: 2rem;
-					padding: var(--spacing-1) var(--spacing-3);
+					padding: 0.25rem 0.875rem;
 					font-size: var(--font-size-xs);
 				}
 
 				.icon-btn {
 					display: inline-grid;
 					place-items: center;
-					width: 2.25rem;
-					height: 2.25rem;
-					border-radius: var(--radius-full);
-					background: var(--color-surface);
-					box-shadow: inset 0 0 0 1px var(--color-border);
-					color: var(--color-text-secondary);
+					width: 2.5rem;
+					height: 2.5rem;
+					border: 0;
+					border-radius: var(--shape-corner-full);
+					background: transparent;
+					color: var(--on-surface-variant);
 					text-decoration: none;
-					transition:
-						color var(--transition-fast),
-						box-shadow var(--transition-fast);
+					cursor: pointer;
 				}
 
 				.icon-btn:hover {
-					color: var(--color-text);
-					box-shadow: inset 0 0 0 1px var(--color-border-strong);
+					color: var(--on-surface);
 				}
 
 				.icon-btn svg {
-					width: 16px;
-					height: 16px;
+					width: 1.25rem;
+					height: 1.25rem;
 				}
 
-				/* Responsive card grid */
+				.arrow-link {
+					display: inline-flex;
+					align-items: center;
+					gap: 0.375rem;
+					font-size: var(--font-size-sm);
+					font-weight: 600;
+					color: var(--primary);
+					text-decoration: none;
+					white-space: nowrap;
+				}
+
+				.arrow-link svg {
+					width: 1rem;
+					height: 1rem;
+					transition: transform var(--m3e-duration-short) var(--m3e-easing-emphasized-decelerate);
+				}
+
+				.arrow-link:hover svg {
+					transform: translateX(3px);
+				}
+
 				.post-grid {
 					display: grid;
-					grid-template-columns: repeat(
-						auto-fill,
-						minmax(min(100%, 300px), 1fr)
-					);
-					gap: var(--spacing-6);
+					grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+					gap: 1rem;
 				}
 
-				/* Empty and not-found states */
 				.empty-state {
 					display: flex;
 					flex-direction: column;
 					align-items: center;
-					gap: var(--spacing-3);
-					max-width: 420px;
-					margin-inline: auto;
-					padding-block: var(--spacing-16);
+					gap: 0.75rem;
+					padding: 3rem 1.5rem;
 					text-align: center;
 				}
 
 				.empty-state__title {
-					font-size: var(--font-size-2xl);
+					font-size: 1.375rem;
+					color: var(--on-surface);
 				}
 
 				.empty-state__text {
-					color: var(--color-text-secondary);
+					color: var(--on-surface-variant);
+					max-width: 38ch;
 				}
 
 				.empty-state__actions {
 					display: flex;
 					flex-wrap: wrap;
 					justify-content: center;
-					gap: var(--spacing-3);
-					margin-top: var(--spacing-3);
+					gap: 0.75rem;
+					margin-top: 0.5rem;
 				}
 			}
 		</style>
 
 		<style>
-			.site-header {
+			/* TopAppBar (Shirone M3E) */
+			.top-app-bar {
 				position: sticky;
 				top: 0;
 				z-index: 50;
-				background: color-mix(in srgb, var(--color-bg) 82%, transparent);
-				backdrop-filter: saturate(1.4) blur(12px);
-				-webkit-backdrop-filter: saturate(1.4) blur(12px);
-				border-bottom: 1px solid var(--color-border);
+				width: 100%;
+				background: color-mix(in oklab, var(--surface) 88%, transparent);
+				backdrop-filter: saturate(1.3) blur(14px);
+				-webkit-backdrop-filter: saturate(1.3) blur(14px);
+				border-bottom: 1px solid var(--color-border-subtle);
+				transition:
+					background-color var(--m3e-duration-medium) var(--m3e-easing-standard),
+					box-shadow var(--m3e-duration-medium) var(--m3e-easing-standard),
+					border-color var(--m3e-duration-medium) var(--m3e-easing-standard);
 			}
 
-			.site-header::before,
-			.site-header::after {
-				content: "";
-				position: absolute;
-				bottom: -5px;
-				width: 9px;
-				height: 9px;
-				background:
-					linear-gradient(
-							var(--color-border-strong),
-							var(--color-border-strong)
-						)
-						center / 1px 100% no-repeat,
-					linear-gradient(
-							var(--color-border-strong),
-							var(--color-border-strong)
-						)
-						center / 100% 1px no-repeat;
-				pointer-events: none;
+			.top-app-bar.top-app-bar--scrolled {
+				background: color-mix(in oklab, var(--surface-container) 94%, transparent);
+				box-shadow: var(--m3e-elevation-2);
+				border-bottom-color: transparent;
 			}
 
-			.site-header::before {
-				inset-inline-start: calc((100% - var(--frame-width)) / 2 - 4px);
-			}
-
-			.site-header::after {
-				inset-inline-end: calc((100% - var(--frame-width)) / 2 - 4px);
-			}
-
-			.site-header__inner {
+			.top-app-bar__inner {
+				max-width: var(--page-width);
+				height: var(--nav-height);
+				margin-inline: auto;
+				padding-inline: clamp(0.75rem, 2vw, 1.5rem);
 				display: flex;
 				align-items: center;
-				gap: var(--spacing-6);
-				min-height: var(--nav-height);
-				padding-block: var(--spacing-2);
-				border-inline: 1px solid var(--color-border);
+				gap: 0.5rem;
+				min-width: 0;
+			}
+
+			.top-app-bar__menu-btn {
+				flex-shrink: 0;
+			}
+
+			@media (min-width: 1024px) {
+				.top-app-bar__menu-btn {
+					display: none;
+				}
 			}
 
 			.brand {
 				display: inline-flex;
 				align-items: center;
-				gap: 10px;
+				gap: 0.625rem;
 				min-width: 0;
-				font-size: var(--font-size-base);
-				font-weight: 600;
-				letter-spacing: -0.01em;
-				color: var(--color-text);
+				padding-inline: 0.375rem;
+				color: var(--on-surface);
+				font-size: 1.0625rem;
+				font-weight: 700;
 				text-decoration: none;
 			}
 
-			.brand__mark {
-				display: grid;
-				place-items: center;
+			.brand__pill {
+				display: inline-block;
 				flex-shrink: 0;
-				width: 1.75rem;
-				height: 1.75rem;
-				border-radius: var(--radius);
-				background: var(--color-brand);
-				color: var(--color-on-brand);
-				font-size: var(--font-size-sm);
-				font-weight: 600;
-				letter-spacing: 0;
+				width: 0.25rem;
+				height: 1.25rem;
+				border-radius: var(--shape-corner-full);
+				background: var(--primary);
+				transition: height var(--m3e-duration-short) var(--m3e-easing-emphasized-decelerate);
+			}
+
+			.brand:hover .brand__pill {
+				height: 1.625rem;
+			}
+
+			.brand:hover .brand__name {
+				color: var(--primary);
 			}
 
 			.brand__name {
-				max-width: 16rem;
+				max-width: 15rem;
 				overflow: hidden;
 				text-overflow: ellipsis;
 				white-space: nowrap;
+				transition: color var(--m3e-duration-short) var(--m3e-easing-standard);
 			}
 
 			.brand__logo {
 				height: 32px;
 				width: auto;
-				max-width: 180px;
+				max-width: 160px;
 				object-fit: contain;
 			}
 
-			.site-nav {
+			.top-app-bar__nav {
+				position: relative;
+				display: none;
+				align-items: center;
+				height: 100%;
+				margin-inline-start: 0.75rem;
 				min-width: 0;
 			}
 
-			/* Long menus wrap rather than push the page wider than the viewport */
-			.site-nav ul {
+			@media (min-width: 1024px) {
+				.top-app-bar__nav {
+					display: flex;
+				}
+			}
+
+			.top-app-bar__nav ul {
 				display: flex;
-				flex-wrap: wrap;
-				gap: 2px;
+				align-items: center;
+				gap: 0.25rem;
 				list-style: none;
 			}
 
-			.site-nav a {
-				display: block;
-				padding: 6px 12px;
-				border-radius: var(--radius-full);
-				font-size: var(--font-size-sm);
-				font-weight: 500;
-				color: var(--color-text-secondary);
+			.top-app-bar__nav-link {
+				position: relative;
+				display: inline-flex;
+				align-items: center;
+				height: 2.5rem;
+				padding: 0 0.875rem;
+				border-radius: var(--shape-corner-full);
+				font-size: 0.875rem;
+				font-weight: 600;
+				color: var(--on-surface-variant);
 				text-decoration: none;
 				white-space: nowrap;
+			}
+
+			.top-app-bar__nav-link:hover {
+				color: var(--on-surface);
+			}
+
+			.top-app-bar__nav-link--active {
+				color: var(--primary);
+			}
+
+			.top-app-bar__indicator {
+				position: absolute;
+				bottom: 0.25rem;
+				left: 0;
+				height: 3px;
+				width: 24px;
+				border-radius: var(--shape-corner-full);
+				background: var(--primary);
+				opacity: 0;
+				pointer-events: none;
 				transition:
-					color var(--transition-fast),
-					background-color var(--transition-fast),
-					box-shadow var(--transition-fast);
+					transform 260ms var(--m3e-easing-emphasized-decelerate),
+					width 260ms var(--m3e-easing-emphasized-decelerate),
+					opacity var(--m3e-duration-short) var(--m3e-easing-standard);
 			}
 
-			.site-nav a:hover {
-				color: var(--color-text);
-				background: var(--color-fill);
-			}
-
-			.site-nav a[aria-current] {
-				color: var(--color-text);
-				background: var(--color-surface);
-				box-shadow:
-					inset 0 0 0 1px var(--color-border),
-					var(--shadow-sm);
-			}
-
-			.site-header__actions {
+			.top-app-bar__actions {
 				display: flex;
 				align-items: center;
-				gap: var(--spacing-2);
+				gap: 0.5rem;
 				margin-inline-start: auto;
+				min-width: 0;
 			}
 
+			/* EmDash LiveSearch Pill */
 			.site-search {
 				position: relative;
 				width: var(--search-input-width);
+				display: none;
+			}
+
+			@media (min-width: 768px) {
+				.site-search {
+					display: block;
+				}
 			}
 
 			.site-search__icon {
 				position: absolute;
-				inset-inline-start: 12px;
+				inset-inline-start: 0.75rem;
 				top: 50%;
 				z-index: 1;
-				width: 16px;
-				height: 16px;
+				width: 1rem;
+				height: 1rem;
 				translate: 0 -50%;
-				color: var(--color-muted);
+				color: var(--on-surface-variant);
 				pointer-events: none;
 			}
 
@@ -1156,49 +985,46 @@ const year = new Date().getFullYear();
 
 			.site-search :global(.site-search-input) {
 				width: 100%;
-				height: 36px;
+				height: 2.375rem;
 				padding-block: 0;
-				padding-inline: 36px 48px;
-				border: 1px solid var(--color-border);
-				border-radius: var(--radius-full);
-				background: var(--color-surface);
-				color: var(--color-text);
+				padding-inline: 2.25rem 3rem;
+				border: 1px solid var(--outline-variant);
+				border-radius: var(--shape-corner-full);
+				background: var(--surface-container-low);
+				color: var(--on-surface);
 				font-family: var(--font-body);
-				font-size: var(--font-size-sm);
+				font-size: 0.875rem;
 				transition:
-					border-color var(--transition-fast),
-					box-shadow var(--transition-fast);
+					border-color var(--m3e-duration-short) var(--m3e-easing-standard),
+					background-color var(--m3e-duration-short) var(--m3e-easing-standard),
+					box-shadow var(--m3e-duration-short) var(--m3e-easing-standard);
 			}
 
 			.site-search :global(.site-search-input)::placeholder {
-				color: var(--color-muted);
-			}
-
-			.site-search :global(.site-search-input):hover {
-				border-color: var(--color-border-strong);
+				color: var(--on-surface-variant);
 			}
 
 			.site-search :global(.site-search-input):focus {
-				outline: 2px solid transparent;
-				border-color: var(--color-muted);
+				outline: none;
+				border-color: var(--primary);
+				background: var(--surface-container-lowest);
 				box-shadow: 0 0 0 3px var(--color-brand-ring);
 			}
 
 			.site-search__kbd {
 				position: absolute;
-				inset-inline-end: 8px;
+				inset-inline-end: 0.5rem;
 				top: 50%;
 				translate: 0 -50%;
 				padding: 2px 6px;
-				border-radius: var(--radius-sm);
-				background: var(--color-bg);
-				box-shadow: inset 0 0 0 1px var(--color-border);
-				color: var(--color-muted);
+				border-radius: var(--shape-corner-xs);
+				background: var(--surface-container);
+				color: var(--on-surface-variant);
 				font-size: 11px;
-				font-weight: 500;
-				line-height: 1.4;
+				font-weight: 600;
+				line-height: 1.3;
 				pointer-events: none;
-				transition: opacity var(--transition-fast);
+				transition: opacity var(--m3e-duration-short);
 			}
 
 			.site-search:focus-within .site-search__kbd,
@@ -1207,177 +1033,71 @@ const year = new Date().getFullYear();
 			}
 
 			.site-search :global(.site-search-results) {
-				top: calc(100% + 8px);
+				top: calc(100% + 0.5rem);
 				inset-inline: auto 0;
-				width: max(100%, 380px);
-				margin-top: 0;
-				padding: 6px;
-				border: 0;
-				border-radius: 14px;
-				background: var(--color-surface);
-				box-shadow: var(--shadow-lg);
+				width: max(100%, 23rem);
+				padding: 0.375rem;
+				border: 1px solid var(--outline-variant);
+				border-radius: var(--shape-corner-l);
+				background: var(--surface-container-high);
+				box-shadow: var(--m3e-elevation-3);
 				max-height: min(420px, 70vh);
 				overflow-y: auto;
-				z-index: 60;
-			}
-
-			.site-search :global(.emdash-live-search-loading),
-			.site-search :global(.emdash-live-search-no-results) {
-				padding: var(--spacing-4);
-				text-align: center;
-				color: var(--color-muted);
-				font-size: var(--font-size-sm);
+				z-index: 80;
 			}
 
 			.site-search :global(.site-search-result) {
 				display: grid;
 				gap: 2px;
-				padding: 10px 12px;
+				padding: 0.625rem 0.75rem;
 				border: 0;
-				border-radius: var(--radius);
-				color: var(--color-text);
+				border-radius: var(--shape-corner-m);
+				color: var(--on-surface);
 				text-decoration: none;
 			}
 
-			.site-search :global(.site-search-result):hover,
-			.site-search :global(.site-search-result):focus,
+			.site-search :global(.site-search-result:hover),
 			.site-search :global(.site-search-result.focused) {
-				background: var(--color-fill);
-				outline: 2px solid transparent;
-				outline-offset: -2px;
-			}
-
-			.site-search :global(.emdash-live-search-result-title) {
-				order: 2;
-				font-size: var(--font-size-sm);
-				font-weight: 500;
-			}
-
-			.site-search :global(.emdash-live-search-result-collection) {
-				order: 1;
-				font-family: var(--font-mono);
-				font-size: 11px;
-				letter-spacing: var(--tracking-wider);
-				text-transform: uppercase;
-				color: var(--color-muted);
-			}
-
-			.site-search :global(.emdash-live-search-result-snippet) {
-				order: 3;
-				display: -webkit-box;
-				-webkit-line-clamp: 2;
-				-webkit-box-orient: vertical;
-				overflow: hidden;
-				font-size: var(--font-size-xs);
-				line-height: var(--leading-snug);
-				color: var(--color-text-secondary);
-			}
-
-			.site-search :global(.emdash-live-search-result-snippet mark) {
-				padding: 0 2px;
-				border-radius: 3px;
-				background: var(--color-fill-strong);
-				color: var(--color-text);
+				background: color-mix(in oklab, var(--on-surface) 8%, transparent);
 			}
 
 			.site-search-link {
+				display: inline-grid;
+			}
+
+			@media (min-width: 768px) {
+				.site-search-link {
+					display: none;
+				}
+			}
+
+			.top-app-bar__motion-btn,
+			.top-app-bar__theme {
 				display: none;
 			}
 
-			/* Footer */
-			.site-footer__grid {
-				display: grid;
-				grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
-				gap: var(--spacing-10);
-				padding-block: var(--spacing-16) var(--spacing-12);
+			@media (min-width: 640px) {
+				.top-app-bar__motion-btn {
+					display: inline-grid;
+				}
+
+				.top-app-bar__theme {
+					display: inline-flex;
+				}
 			}
 
-			.site-footer__tagline {
-				margin-top: var(--spacing-4);
-				max-width: 34ch;
-				font-size: var(--font-size-sm);
-				color: var(--color-text-secondary);
+			.top-app-bar__motion-btn.is-active {
+				background: var(--primary-container);
+				color: var(--on-primary-container);
 			}
 
-			.site-footer__col .eyebrow,
-			.site-footer__widgets :global(.widget__title) {
-				margin-bottom: var(--spacing-4);
-			}
-
-			.site-footer__links {
-				display: grid;
-				gap: var(--spacing-3);
-				list-style: none;
-			}
-
-			.site-footer__links a {
-				display: inline-flex;
-				align-items: center;
-				gap: var(--spacing-2);
-				font-size: var(--font-size-sm);
-				color: var(--color-text-secondary);
-				text-decoration: none;
-			}
-
-			.site-footer__links a:hover {
-				color: var(--color-text);
-			}
-
-			.site-footer__links svg {
-				width: 15px;
-				height: 15px;
-			}
-
-			.site-footer__widgets :global(.widget-area) {
-				display: grid;
-				gap: var(--spacing-8);
-			}
-
-			.site-footer__widgets :global(.widget__title) {
-				font-family: var(--font-mono);
-				font-size: var(--font-size-label);
-				font-weight: 500;
-				letter-spacing: var(--tracking-wider);
-				text-transform: uppercase;
-				color: var(--color-muted);
-			}
-
-			.site-footer__widgets :global(.widget__content) {
-				font-size: var(--font-size-sm);
-				line-height: var(--leading-relaxed);
-				color: var(--color-text-secondary);
-			}
-
-			.site-footer__widgets :global(.widget__content ul) {
-				display: grid;
-				gap: var(--spacing-3);
-				list-style: none;
-			}
-
-			.site-footer__bottom-inner {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				justify-content: space-between;
-				gap: var(--spacing-4);
-				padding-block: var(--spacing-5);
-			}
-
-			.site-footer__meta {
-				font-size: var(--font-size-xs);
-				color: var(--color-muted);
-			}
-
-			.site-footer__meta a {
-				color: var(--color-text-secondary);
-			}
-
+			/* Theme Switcher Pill */
 			.theme-switcher {
 				display: inline-flex;
 				gap: 2px;
 				padding: 3px;
-				border-radius: var(--radius-full);
-				background: var(--color-fill);
+				border-radius: var(--shape-corner-full);
+				background: var(--surface-container);
 			}
 
 			.theme-btn {
@@ -1387,112 +1107,279 @@ const year = new Date().getFullYear();
 				height: 1.75rem;
 				padding: 0;
 				border: 0;
-				border-radius: var(--radius-full);
+				border-radius: var(--shape-corner-full);
 				background: transparent;
-				color: var(--color-muted);
+				color: var(--on-surface-variant);
 				cursor: pointer;
 				transition:
-					color var(--transition-fast),
-					background-color var(--transition-fast),
-					box-shadow var(--transition-fast);
+					color var(--m3e-duration-short) var(--m3e-easing-standard),
+					background-color var(--m3e-duration-short) var(--m3e-easing-standard),
+					transform var(--m3e-duration-short) var(--m3e-easing-standard);
 			}
 
 			.theme-btn:hover {
-				color: var(--color-text);
+				color: var(--on-surface);
+			}
+
+			.theme-btn:active {
+				transform: scale(0.92);
 			}
 
 			.theme-btn.active {
-				background: var(--color-surface);
-				color: var(--color-text);
-				box-shadow:
-					0 0 0 1px var(--color-ring),
-					var(--shadow-sm);
+				background: var(--card-bg);
+				color: var(--primary);
+				box-shadow: var(--m3e-elevation-1);
 			}
 
 			.theme-btn svg {
-				width: 15px;
-				height: 15px;
+				width: 0.9375rem;
+				height: 0.9375rem;
 			}
 
-			@media (forced-colors: active) {
-				.site-nav a[aria-current],
-				.theme-btn.active {
-					border: 1px solid CanvasText;
+			/* Reading-First 3-Column Shell */
+			.page-shell {
+				flex: 1;
+				width: 100%;
+				max-width: var(--page-width);
+				margin-inline: auto;
+				padding: 1rem clamp(0.625rem, 2vw, 1.5rem) 2.5rem;
+				overflow-x: clip;
+			}
+
+			.main-grid {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr);
+				gap: 1rem;
+				align-items: start;
+				min-width: 0;
+			}
+
+			/* Mobile (< 1024px): Reading-First Order */
+			.main-content-column {
+				order: 1;
+				min-width: 0;
+				display: flex;
+				flex-direction: column;
+				gap: 1rem;
+			}
+
+			:global(#sidebar-left) {
+				order: 2;
+			}
+
+			:global(#sidebar-right) {
+				order: 3;
+			}
+
+			.main-stream {
+				display: flex;
+				flex-direction: column;
+				gap: 1rem;
+				min-width: 0;
+			}
+
+			/* Tablet (1024px - 1279px): 2 columns (Left Sidebar + Main), Right Sidebar below */
+			@media (min-width: 1024px) {
+				.main-grid {
+					grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+					gap: 1.25rem;
+				}
+
+				:global(#sidebar-left) {
+					order: 0;
+					grid-column: 1;
+					grid-row: 1 / span 2;
+				}
+
+				.main-content-column {
+					order: 0;
+					grid-column: 2;
+					grid-row: 1;
+				}
+
+				:global(#sidebar-right) {
+					order: 0;
+					grid-column: 2;
+					grid-row: 2;
 				}
 			}
 
-			@media (max-width: 900px) {
-				.site-footer__grid {
-					grid-template-columns: repeat(2, minmax(0, 1fr));
-					gap: var(--spacing-8);
-					padding-block: var(--spacing-12) var(--spacing-10);
+			/* Desktop (>= 1280px): Full 3-Column Layout */
+			@media (min-width: 1280px) {
+				.main-grid {
+					grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--sidebar-width);
+					gap: 1.25rem;
 				}
 
-				.site-footer__brand {
-					grid-column: 1 / -1;
+				:global(#sidebar-left) {
+					grid-column: 1;
+					grid-row: 1;
+				}
+
+				.main-content-column {
+					grid-column: 2;
+					grid-row: 1;
+				}
+
+				:global(#sidebar-right) {
+					grid-column: 3;
+					grid-row: 1;
 				}
 			}
 
-			/* Phones: brand and actions on the first row, the nav on its own row */
-			@media (max-width: 640px) {
-				.site-header {
-					position: relative;
-				}
-
-				.site-header__inner {
-					flex-wrap: wrap;
-					row-gap: var(--spacing-1);
-					padding-block: var(--spacing-3) var(--spacing-2);
-				}
-
-				.site-nav {
-					order: 3;
-					flex-basis: 100%;
-					margin-inline-start: -10px;
-				}
-
-				.site-nav a {
-					padding: 8px 10px;
-				}
-
-				.site-search {
-					display: none;
-				}
-
-				.site-search-link {
-					display: inline-grid;
-					width: 2.5rem;
-					height: 2.5rem;
-				}
+			/* Footer M3 Card */
+			.site-footer {
+				margin-top: 0.5rem;
+				padding: 1.5rem;
 			}
 
-			@media (max-width: 560px) {
-				.site-footer__grid {
-					grid-template-columns: minmax(0, 1fr);
-				}
+			.site-footer__inner {
+				display: flex;
+				flex-direction: column;
+				gap: 1.25rem;
+			}
 
-				.brand__name {
-					max-width: 9rem;
-				}
+			.site-footer__top {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: space-between;
+				gap: 1.5rem;
+			}
+
+			.site-footer__brand {
+				min-width: 0;
+				max-width: 24rem;
+			}
+
+			.brand--footer {
+				padding-inline: 0;
+			}
+
+			.site-footer__tagline {
+				margin-top: 0.5rem;
+				font-size: 0.875rem;
+				color: var(--on-surface-variant);
+			}
+
+			.site-footer__cols {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 2rem;
+			}
+
+			.site-footer__heading {
+				font-size: 0.75rem;
+				font-family: var(--font-mono);
+				letter-spacing: var(--tracking-wider);
+				text-transform: uppercase;
+				color: var(--primary);
+				margin-bottom: 0.625rem;
+			}
+
+			.site-footer__links {
+				list-style: none;
+				display: flex;
+				flex-direction: column;
+				gap: 0.375rem;
+			}
+
+			.site-footer__links a {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.375rem;
+				font-size: 0.875rem;
+				color: var(--on-surface-variant);
+				text-decoration: none;
+			}
+
+			.site-footer__links a:hover {
+				color: var(--primary);
+			}
+
+			.site-footer__links svg {
+				width: 0.9375rem;
+				height: 0.9375rem;
+			}
+
+			.site-footer__widgets:not(:has(.widget)) {
+				display: none;
+			}
+
+			.site-footer__widgets :global(.widget-area) {
+				display: grid;
+				grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+				gap: 1rem;
+				padding-top: 1rem;
+				border-top: 1px dashed var(--outline-variant);
+			}
+
+			.site-footer__widgets :global(.widget__title) {
+				font-size: 0.75rem;
+				font-family: var(--font-mono);
+				letter-spacing: var(--tracking-wider);
+				text-transform: uppercase;
+				color: var(--primary);
+				margin-bottom: 0.5rem;
+			}
+
+			.site-footer__widgets :global(.widget__content) {
+				font-size: 0.8125rem;
+				color: var(--on-surface-variant);
+			}
+
+			.site-footer__widgets :global(.widget__content ul) {
+				list-style: none;
+				display: grid;
+				gap: 0.375rem;
+			}
+
+			.site-footer__bottom {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.75rem;
+				padding-top: 1rem;
+				border-top: 1px solid var(--color-border-subtle);
+			}
+
+			.site-footer__meta {
+				font-size: 0.8125rem;
+				color: var(--on-surface-variant);
+			}
+
+			.site-footer__meta a {
+				color: var(--primary);
+				text-decoration: none;
+			}
+
+			/* Copy Toast Snackbar */
+			.m3-snackbar {
+				position: fixed;
+				bottom: 1.5rem;
+				left: 50%;
+				transform: translate(-50%, 1rem);
+				z-index: 120;
+				padding: 0.625rem 1.25rem;
+				border-radius: var(--shape-corner-full);
+				background: var(--inverse-surface);
+				color: var(--inverse-on-surface);
+				font-size: 0.875rem;
+				font-weight: 500;
+				box-shadow: var(--m3e-elevation-3);
+				opacity: 0;
+				pointer-events: none;
+				transition:
+					opacity var(--m3e-duration-short) var(--m3e-easing-standard),
+					transform var(--m3e-duration-medium) var(--m3e-easing-emphasized-decelerate);
+			}
+
+			.m3-snackbar.is-visible {
+				opacity: 1;
+				transform: translate(-50%, 0);
 			}
 		</style>
 
-		<script>
-			// ⌘K / Ctrl+K focuses the header search
-			const searchInput =
-				document.querySelector<HTMLInputElement>(".site-search-input");
-			const kbd = document.querySelector(".site-search__kbd span");
-			if (kbd && !/Mac|iPhone|iPad|iPod/.test(navigator.platform)) {
-				kbd.textContent = "Ctrl K";
-			}
-			document.addEventListener("keydown", (e) => {
-				if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "k") return;
-				// The header search is hidden on small screens; leave the shortcut to the browser there
-				if (!searchInput || searchInput.getClientRects().length === 0) return;
-				e.preventDefault();
-				searchInput.focus();
-			});
-		</script>
 		<EmDashBodyEnd page={pageCtx} />
 	</body>
 </html>

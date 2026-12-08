@@ -1,40 +1,32 @@
 /*
-  prose.css -- reading typography for Portable Text bodies. Wrap rendered
-  content in an element with class="prose".
-
-  These rules sit in @layer base, so overrides in theme.css win without
-  specificity tricks. The variables at the top theme EmDash's built-in
-  block components (images, pullquotes, buttons, files, tables) to match.
-  The exception is the short unlayered block at the end, which needs
-  !important to restyle EmDash's code, button, and file blocks; override
-  those properties with !important too.
+  prose.css -- Shirone M3E reading typography for EmDash PortableText bodies.
 */
 
 @layer base {
 	.prose {
-		--prose-color: color-mix(in srgb, var(--color-text) 82%, var(--color-bg));
-		--emdash-caption-color: var(--color-muted);
-		--emdash-break-color: var(--color-border);
-		--emdash-break-dots-color: var(--color-muted);
-		--emdash-pullquote-border: var(--color-border);
-		--emdash-pullquote-color: var(--color-text);
-		--emdash-pullquote-citation-color: var(--color-muted);
-		--emdash-button-bg: var(--color-brand);
+		--prose-color: color-mix(in oklab, var(--on-surface) 88%, transparent);
+		--emdash-caption-color: var(--on-surface-variant);
+		--emdash-break-color: var(--outline-variant);
+		--emdash-break-dots-color: var(--primary);
+		--emdash-pullquote-border: var(--primary);
+		--emdash-pullquote-color: var(--on-surface);
+		--emdash-pullquote-citation-color: var(--on-surface-variant);
+		--emdash-button-bg: var(--primary);
 		--emdash-button-bg-hover: var(--color-brand-hover);
-		--emdash-button-color: var(--color-on-brand);
-		--emdash-file-bg: var(--color-surface);
-		--emdash-file-border: var(--color-border);
-		--emdash-file-color: var(--color-text);
-		--emdash-file-icon-color: var(--color-muted);
+		--emdash-button-color: var(--on-primary);
+		--emdash-file-bg: var(--surface-container);
+		--emdash-file-border: var(--outline-variant);
+		--emdash-file-color: var(--on-surface);
+		--emdash-file-icon-color: var(--primary);
 
-		max-width: var(--content-width);
-		font-size: var(--font-size-lg);
+		max-width: 72ch;
+		font-size: 1.0625rem;
 		line-height: 1.75;
 		color: var(--prose-color);
 		overflow-wrap: break-word;
+		min-width: 0;
 	}
 
-	/* Vertical rhythm */
 	.prose > * {
 		margin-block: 0;
 	}
@@ -48,7 +40,7 @@
 	}
 
 	.prose > :is(h3, h4, h5, h6) {
-		margin-block-start: 1.75em;
+		margin-block-start: 1.65em;
 	}
 
 	.prose > :is(h1, h2, h3, h4, h5, h6) + * {
@@ -59,54 +51,73 @@
 		margin-block-start: 0;
 	}
 
-	/* Headings */
+	/* Headings with sticky-header scroll offset */
 	.prose :is(h1, h2, h3, h4, h5, h6) {
-		color: var(--color-text);
+		color: var(--on-surface);
 		line-height: var(--leading-snug);
+		font-weight: 700;
+		scroll-margin-top: calc(var(--header-height, var(--nav-height, 64px)) + 1.5rem);
 	}
 
 	.prose h1 {
-		font-size: var(--font-size-3xl);
+		font-size: 1.875rem;
 		line-height: var(--leading-tight);
 	}
 
 	.prose h2 {
-		font-size: var(--font-size-2xl);
+		position: relative;
+		font-size: 1.5rem;
+		padding-bottom: 0.35rem;
+		border-bottom: 1px dashed var(--outline-variant);
 	}
 
 	.prose h3 {
-		font-size: var(--font-size-xl);
+		font-size: 1.25rem;
 	}
 
 	.prose h4 {
-		font-size: var(--font-size-lg);
+		font-size: 1.125rem;
 	}
 
 	.prose :is(h5, h6) {
-		font-size: var(--font-size-base);
+		font-size: 1rem;
 	}
 
 	.prose h6 {
-		color: var(--color-text-secondary);
+		color: var(--on-surface-variant);
 	}
 
-	/* Inline text */
+	/* Shirone link styling: dashed primary-container underline + hover tonal pill */
 	.prose a:where(:not([class*="emdash"])) {
-		color: var(--color-text);
+		position: relative;
+		display: inline;
+		font-weight: 500;
+		color: var(--primary);
 		text-decoration-line: underline;
+		text-decoration-style: dashed;
 		text-decoration-thickness: 1px;
-		text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-		text-decoration-skip-ink: auto;
-		text-underline-offset: 0.2em;
+		text-decoration-color: var(--link-underline);
+		text-underline-offset: 4px;
+		padding: 0.125rem 0.25rem;
+		margin: -0.125rem -0.25rem;
+		border-radius: var(--shape-corner-xs);
+		box-decoration-break: clone;
+		-webkit-box-decoration-break: clone;
+		overflow-wrap: anywhere;
+		transition:
+			background-color var(--m3e-duration-short) var(--m3e-easing-standard),
+			color var(--m3e-duration-short) var(--m3e-easing-standard),
+			text-decoration-color var(--m3e-duration-short) var(--m3e-easing-standard);
 	}
 
 	.prose a:where(:not([class*="emdash"])):hover {
-		text-decoration-color: currentColor;
+		background: var(--btn-plain-bg-hover);
+		text-decoration-color: var(--link-hover);
 	}
 
 	.prose :is(strong, b) {
 		font-weight: 600;
-		color: var(--color-text);
+		color: var(--on-surface);
 	}
 
 	.prose :is(sub, sup) {
@@ -115,12 +126,13 @@
 	}
 
 	.prose :not(pre) > code {
-		padding: 0.15em 0.35em;
-		border-radius: var(--radius-sm);
-		background: var(--color-fill);
-		color: var(--color-text);
-		font-family: var(--font-mono);
-		font-size: 0.85em;
+		padding: 0.15em 0.4em;
+		border-radius: var(--shape-corner-xs);
+		background: var(--inline-code-bg);
+		color: var(--inline-code-color);
+		font-family: var(--m3e-font-mono-family);
+		font-size: 0.875em;
+		font-weight: inherit;
 		box-decoration-break: clone;
 		-webkit-box-decoration-break: clone;
 	}
@@ -140,15 +152,30 @@
 	}
 
 	.prose li::marker {
-		color: var(--color-muted);
+		color: var(--primary);
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* Quotes, code, rules */
+	/* Shirone Blockquote with primary vertical pill bar */
 	.prose blockquote:where(:not([class*="emdash"])) {
-		padding-inline-start: 1.25em;
-		border-inline-start: 2px solid var(--color-border-strong);
-		color: var(--color-text);
+		position: relative;
+		padding: 0.625rem 1rem 0.625rem 1.25rem;
+		border-radius: 0 var(--shape-corner-m) var(--shape-corner-m) 0;
+		background: color-mix(in oklab, var(--surface-container) 65%, transparent);
+		color: var(--on-surface);
+		font-style: normal;
+	}
+
+	.prose blockquote:where(:not([class*="emdash"]))::before {
+		content: "";
+		position: absolute;
+		top: 0.375rem;
+		bottom: 0.375rem;
+		inset-inline-start: 0;
+		width: 4px;
+		border-radius: var(--shape-corner-full);
+		background: var(--primary);
 	}
 
 	.prose blockquote > * + * {
@@ -156,14 +183,15 @@
 	}
 
 	.prose hr {
-		margin-block: 2.5em;
+		margin-block: 2.25em;
 		border: 0;
-		border-block-start: 1px solid var(--color-border);
+		border-block-start: 1px dashed var(--outline-variant);
 	}
 
 	/* Media */
 	.prose img {
-		border-radius: var(--radius-lg);
+		border-radius: var(--shape-corner-m);
+		margin-inline: auto;
 	}
 
 	.prose :is(figure > img, figure > a > img, .emdash-gallery-item img) {
@@ -173,7 +201,7 @@
 
 	.prose figcaption {
 		margin-block-start: 0.75em;
-		color: var(--color-muted);
+		color: var(--on-surface-variant);
 		font-size: var(--font-size-sm);
 		line-height: var(--leading-normal);
 		text-align: center;
@@ -182,59 +210,79 @@
 	.prose :is(.emdash-embed-video, .emdash-iframe),
 	.prose .emdash-video video {
 		overflow: hidden;
-		border-radius: var(--radius-lg);
-		background: var(--color-fill);
+		border-radius: var(--shape-corner-m);
+		background: var(--surface-container);
 	}
 
-	/* EmDash's table block reads these for its header row and stripes */
+	/* EmDash Table Block -> M3 Rounded Table */
 	.prose .emdash-table-wrapper {
-		--color-surface: var(--color-fill);
-		--color-bg-subtle: color-mix(in srgb, var(--color-fill) 50%, transparent);
+		--color-surface: var(--surface-container-high);
+		--color-bg-subtle: color-mix(in oklab, var(--surface-container-low) 70%, transparent);
+		border-radius: var(--shape-corner-m);
+		border: 1px solid var(--outline-variant);
+		overflow-x: auto;
+		max-width: 100%;
+	}
+
+	.prose .emdash-table-wrapper table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+
+	.prose .emdash-table-wrapper th {
+		background: var(--surface-container-high);
+		color: var(--on-surface);
+		font-weight: 600;
+	}
+
+	.prose .emdash-table-wrapper td,
+	.prose .emdash-table-wrapper th {
+		border-color: var(--outline-variant);
 	}
 
 	@media (max-width: 640px) {
 		.prose {
-			font-size: 1.0625rem;
-			line-height: 1.7;
+			font-size: 1rem;
+			line-height: 1.72;
 		}
 	}
 }
 
-/*
-  EmDash's code, button, and file blocks ship scoped, unlayered styles.
-  !important lets these few overrides win without copying their generated
-  selectors.
-*/
+/* EmDash Code, Button, and File Block Overrides */
 .prose .emdash-code pre {
 	padding: 1rem 1.25rem !important;
-	border-radius: var(--radius-lg) !important;
-	background: var(--color-fill) !important;
+	border-radius: var(--shape-corner-m) !important;
+	background: var(--codeblock-bg) !important;
+	border: 1px solid var(--color-border-subtle) !important;
+	overflow-x: auto;
 }
 
 .prose .emdash-code-filename + pre {
-	border-radius: 0 0 var(--radius-lg) var(--radius-lg) !important;
+	border-radius: 0 0 var(--shape-corner-m) var(--shape-corner-m) !important;
+	border-top: 0 !important;
 }
 
 .prose .emdash-code code {
-	color: var(--color-text) !important;
-	font-family: var(--font-mono) !important;
-	font-size: var(--font-size-sm) !important;
+	color: var(--on-surface) !important;
+	font-family: var(--m3e-font-mono-family) !important;
+	font-size: 0.875rem !important;
 	line-height: 1.7;
 }
 
 .prose .emdash-code-filename {
 	padding: 0.5rem 1.25rem !important;
-	border-radius: var(--radius-lg) var(--radius-lg) 0 0 !important;
-	border-block-end: 1px solid var(--color-border);
-	background: var(--color-fill-strong) !important;
-	color: var(--color-text-secondary) !important;
-	font-family: var(--font-mono) !important;
+	border-radius: var(--shape-corner-m) var(--shape-corner-m) 0 0 !important;
+	border: 1px solid var(--color-border-subtle) !important;
+	background: var(--codeblock-topbar-bg) !important;
+	color: var(--on-surface-variant) !important;
+	font-family: var(--m3e-font-mono-family) !important;
+	font-size: 0.8125rem !important;
 }
 
 .prose .emdash-button {
-	border-radius: var(--radius-full) !important;
+	border-radius: var(--shape-corner-full) !important;
 }
 
 .prose .emdash-file {
-	border-radius: var(--radius-lg) !important;
+	border-radius: var(--shape-corner-m) !important;
 }

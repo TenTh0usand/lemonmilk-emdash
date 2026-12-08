@@ -13,3 +13,10 @@ data.db-*
 !.env.example
 .dev.vars
 .dev.vars.*
+
+# Keep Workers Builds on bun install (no committed npm/pnpm lockfile)
+pnpm-lock.yaml
+package-lock.json
+
+# Generated seed reset artifacts
+scripts/.seed-output/

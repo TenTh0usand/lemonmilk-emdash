@@ -13,14 +13,34 @@
 	"r2_buckets": [
 		{
 			"binding": "MEDIA",
-			"bucket_name": "my-emdash-media","preview_bucket_name": "my-emdash-media",
+			"bucket_name": "my-emdash-media",
+			"preview_bucket_name": "my-emdash-media",
 		},
 	],
+	"kv_namespaces": [
+		{
+			"binding": "SESSION",
+			"id": "43c3eba90c6b436bb2b490544f525f14",
+		},
+	],
+	// Co-editing rooms, one Durable Object per entry being edited
+	"durable_objects": {
+		"bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }],
+	},
+	"exports": {
+		"EmDashRoom": { "type": "durable-object", "storage": "sqlite" },
+	},
 	// Sandboxed plugins require Worker Loader, available on Workers paid plans. Uncomment to enable:
 	// "worker_loaders": [{ "binding": "LOADER" }],
 	// Workers Free 计划每账户仅允许 5 个 Cron 触发器。
 	// 已释放 sublink-worker 的 Cron 名额用于这里。
 	"triggers": {
 		"crons": ["* * * * *"],
+	},
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true,
+		},
 	},
 }
