@@ -892,6 +892,107 @@ export async function runBrowserChecks({ baseUrl }) {
 				await page.close();
 			}
 		});
+
+		// 8. Regression: Desktop sticky sidebars (#toc & .sidebar__sticky-group) remain pinned while scrolling
+		await check("Desktop sticky sidebars (#toc & .sidebar__sticky-group) stay pinned on scroll", async () => {
+			const page = await browser.newPage();
+			try {
+				await page.setViewport(1440, 900, { mobile: false });
+
+				// Post detail right-rail sticky TOC
+				await page.goto(absUrl(baseUrl, "/posts/building-for-the-long-term"));
+				await page.evaluate(() => {
+					window.scrollTo({ top: 800, behavior: "instant" });
+				});
+				await sleep(150);
+				const postSticky = await page.evaluate(() => {
+					const nav = document.querySelector("#navbar");
+					const toc = document.querySelector("#toc-inner-wrapper");
+					const navBottom = nav ? nav.getBoundingClientRect().bottom : 64;
+					const tocTop = toc ? toc.getBoundingClientRect().top : null;
+					return { navBottom, tocTop };
+				});
+				assert.ok(
+					postSticky.tocTop !== null &&
+						postSticky.tocTop >= postSticky.navBottom - 2 &&
+						postSticky.tocTop <= postSticky.navBottom + 48,
+					`Desktop #toc-inner-wrapper should stay sticky below #navbar at scrollY=800 (tocTop=${postSticky.tocTop}, navBottom=${postSticky.navBottom})`
+				);
+
+				// Home left-rail sticky Categories/Tags group
+				await page.goto(absUrl(baseUrl, "/"));
+				await page.evaluate(() => {
+					window.scrollTo({ top: 800, behavior: "instant" });
+				});
+				await sleep(150);
+				const homeSticky = await page.evaluate(() => {
+					const nav = document.querySelector("#navbar");
+					const group = document.querySelector("#sidebar-left .sidebar__sticky-group");
+					const navBottom = nav ? nav.getBoundingClientRect().bottom : 64;
+					const groupTop = group ? group.getBoundingClientRect().top : null;
+					return { navBottom, groupTop };
+				});
+				assert.ok(
+					homeSticky.groupTop !== null &&
+						homeSticky.groupTop >= homeSticky.navBottom - 2 &&
+						homeSticky.groupTop <= homeSticky.navBottom + 48,
+					`Desktop left .sidebar__sticky-group should stay sticky below #navbar at scrollY=800 (groupTop=${homeSticky.groupTop}, navBottom=${homeSticky.navBottom})`
+				);
+				assertNoErrors(page, "desktop sticky sidebars");
+			} finally {
+				await page.close();
+			}
+		});
+
+		// 9. Regression: Floating TOC panel stays below #navbar & within viewport on short landscape viewports
+		await check("Floating TOC panel stays below #navbar and inside short 667x375 viewport", async () => {
+			const page = await browser.newPage();
+			try {
+				await page.setViewport(667, 375, { mobile: true });
+				await page.goto(absUrl(baseUrl, "/posts/building-for-the-long-term"));
+				await page.evaluate(() => {
+					const content = document.querySelector("[data-post-content]");
+					if (content) {
+						for (let i = 1; i <= 10; i++) {
+							const h = document.createElement("h2");
+							h.textContent = `Section Heading ${i}`;
+							content.appendChild(h);
+						}
+						document.dispatchEvent(new Event("astro:page-load"));
+					}
+					window.scrollTo({ top: 450, behavior: "instant" });
+					window.dispatchEvent(new Event("scroll"));
+				});
+				await sleep(250);
+
+				await page.click("#fab-toc-btn");
+				await page.waitFor(() => {
+					const p = document.querySelector("#floating-toc-panel");
+					return Boolean(p && p.classList.contains("is-open"));
+				});
+				await sleep(260);
+
+				const geom = await page.evaluate(() => {
+					const p = document.querySelector("#floating-toc-panel");
+					const nav = document.querySelector("#navbar");
+					const pr = p ? p.getBoundingClientRect() : null;
+					const nr = nav ? nav.getBoundingClientRect() : null;
+					return {
+						panelTop: pr ? Math.round(pr.top) : null,
+						panelBottom: pr ? Math.round(pr.bottom) : null,
+						navBottom: nr ? Math.round(nr.bottom) : 64,
+						innerHeight: window.innerHeight,
+					};
+				});
+				assert.ok(
+					geom.panelTop !== null && geom.panelTop >= geom.navBottom - 2,
+					`#floating-toc-panel top (${geom.panelTop}) must not overlap #navbar bottom (${geom.navBottom}) or clip off top`
+				);
+				assertNoErrors(page, "short viewport floating TOC");
+			} finally {
+				await page.close();
+			}
+		});
 	} finally {
 		await browser.close();
 	}

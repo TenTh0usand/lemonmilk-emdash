@@ -444,6 +444,7 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 
 		if (!animateTop || prefersReducedMotion()) {
 			topSlot.classList.toggle("hidden", !shouldShow);
+			if (tocOpen) clampTocPanelHeight();
 			return;
 		}
 
@@ -454,6 +455,7 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 				if (rect) flipFromRect(el, rect);
 			});
 			revealIn(topSlot);
+			if (tocOpen) clampTocPanelHeight();
 		} else {
 			void fadeOutThenHide(topSlot).then(() => {
 				if (signal.aborted) return;
@@ -461,7 +463,26 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 					const rect = rects.get(el);
 					if (rect) flipFromRect(el, rect);
 				});
+				if (tocOpen) clampTocPanelHeight();
 			});
+		}
+	};
+
+	const clampTocPanelHeight = () => {
+		if (!tocPanel) return;
+		const nav = document.getElementById("navbar");
+		const navBottom = nav ? nav.getBoundingClientRect().bottom : 64;
+		const isFixedSide = getComputedStyle(tocPanel).position === "fixed";
+		if (isFixedSide) {
+			const maxH = Math.max(140, Math.floor(window.innerHeight - navBottom - 24));
+			tocPanel.style.maxHeight = `${Math.min(448, maxH)}px`;
+		} else {
+			const fabTop = tocBtn
+				? tocBtn.getBoundingClientRect().top
+				: window.innerHeight - 80;
+			const maxH = Math.max(110, Math.floor(fabTop - navBottom - 16));
+			const cap = Math.min(448, Math.round(window.innerHeight * 0.65));
+			tocPanel.style.maxHeight = `${Math.min(cap, maxH)}px`;
 		}
 	};
 
@@ -470,6 +491,7 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 		tocOpen = true;
 		previousFocus =
 			document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		clampTocPanelHeight();
 		tocPanel.classList.add("is-open");
 		tocPanel.setAttribute("aria-hidden", "false");
 		tocBtn?.setAttribute("aria-expanded", "true");
@@ -581,6 +603,13 @@ function bindFloatingControls(signal: AbortSignal): { closeToc: () => void } {
 	);
 
 	window.addEventListener("scroll", syncTopFab, { passive: true, signal });
+	window.addEventListener(
+		"resize",
+		() => {
+			if (tocOpen) clampTocPanelHeight();
+		},
+		{ passive: true, signal },
+	);
 	syncTopFab();
 	requestAnimationFrame(() => {
 		animateTop = true;

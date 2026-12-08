@@ -53,24 +53,48 @@ const {
 							</svg>
 							<h3 class="m3-floating-toc-panel__title">On this page</h3>
 						</div>
-						<button
-							id="floating-toc-close-btn"
-							type="button"
-							class="m3-floating-toc-close m3-state-layer"
-							aria-label="Close table of contents"
-						>
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
+						<div class="m3-floating-toc-panel__actions">
+							<button
+								type="button"
+								class="m3-floating-toc-action m3-state-layer"
+								data-toc-expand-all
+								aria-pressed="false"
+								aria-label="Expand all sections"
+								title="Expand all sections"
+								hidden
 							>
-								<path d="M18 6 6 18M6 6l12 12" />
-							</svg>
-						</button>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="m7 15 5 5 5-5" />
+									<path d="m7 9 5-5 5 5" />
+								</svg>
+							</button>
+							<button
+								id="floating-toc-close-btn"
+								type="button"
+								class="m3-floating-toc-close m3-state-layer"
+								aria-label="Close table of contents"
+							>
+								<svg
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M18 6 6 18M6 6l12 12" />
+								</svg>
+							</button>
+						</div>
 					</div>
 					<div id="floating-toc-scroll-content" class="m3-floating-toc-panel__content">
 						<nav
@@ -232,7 +256,8 @@ const {
 		bottom: calc(100% + 0.75rem);
 		inset-inline-end: 0;
 		width: min(86vw, 21rem);
-		max-height: min(65dvh, 28rem);
+		max-height: min(65dvh, 28rem, calc(100dvh - var(--header-height, 64px) - 5.5rem));
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		background: var(--surface-container-high);
@@ -251,6 +276,21 @@ const {
 			transform var(--m3e-duration-medium) var(--m3e-easing-emphasized-decelerate),
 			opacity var(--m3e-duration-short) var(--m3e-easing-standard),
 			visibility var(--m3e-duration-short);
+	}
+
+	@media (max-height: 560px) and (min-width: 480px) {
+		.m3-floating-controls {
+			gap: 0.5rem;
+			bottom: 0.75rem;
+		}
+
+		.m3-floating-toc-panel {
+			position: fixed;
+			bottom: 0.75rem;
+			inset-inline-end: calc(clamp(0.875rem, 2.5vw, 1.5rem) + 3.75rem);
+			width: min(calc(100vw - 6rem), 21rem);
+			max-height: calc(100dvh - var(--header-height, 64px) - 1.5rem);
+		}
 	}
 
 	.m3-floating-toc-panel.is-open {
@@ -293,6 +333,13 @@ const {
 		color: var(--on-surface);
 	}
 
+	.m3-floating-toc-panel__actions {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.m3-floating-toc-action,
 	.m3-floating-toc-close {
 		display: inline-flex;
 		align-items: center;
@@ -304,15 +351,34 @@ const {
 		background: transparent;
 		color: var(--on-surface-variant);
 		cursor: pointer;
+		--m3e-state-color: var(--on-surface);
 	}
 
+	.m3-floating-toc-action[hidden] {
+		display: none;
+	}
+
+	.m3-floating-toc-action svg,
 	.m3-floating-toc-close svg {
 		width: 1.125rem;
 		height: 1.125rem;
+		transition: transform var(--m3e-duration-short) var(--m3e-easing-emphasized-decelerate);
+	}
+
+	.m3-floating-toc-action.is-active,
+	.m3-floating-toc-action[aria-pressed="true"] {
+		background: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
+
+	.m3-floating-toc-action[aria-pressed="true"] svg {
+		transform: scaleY(-1);
 	}
 
 	.m3-floating-toc-panel__content {
 		position: relative;
+		flex: 1 1 auto;
+		min-height: 0;
 		padding: 0.5rem;
 		overflow-y: auto;
 		overscroll-behavior: contain;

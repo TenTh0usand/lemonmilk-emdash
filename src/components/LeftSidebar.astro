@@ -251,9 +251,18 @@ const monogram = [...siteTitle.trim()][0]?.toUpperCase() ?? "B";
 	}
 
 	@media (min-width: 1024px) {
+		.sidebar__stack {
+			height: 100%;
+		}
+
 		.sidebar__sticky-group {
 			position: sticky;
 			top: calc(var(--header-height, 64px) + 1rem);
+			max-height: calc(100dvh - var(--header-height, 64px) - 2rem);
+			overflow-y: auto;
+			scrollbar-width: thin;
+			padding: 2px;
+			margin: -2px;
 		}
 	}
 

@@ -95,11 +95,12 @@ const otherPostsWithTags = otherPosts.map((p) => ({
 const publishedAt = post.data.publishedAt ?? null;
 const publishDate = publishedAt ? formatDate(publishedAt, "long") : null;
 
+const HEADING_STYLES = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 const hasHeadings = (post.data.content ?? []).some(
 	(block) =>
 		block._type === "block" &&
 		"style" in block &&
-		(block.style === "h2" || block.style === "h3" || block.style === "h4"),
+		HEADING_STYLES.has(String(block.style)),
 );
 ---
 
