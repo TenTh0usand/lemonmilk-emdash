@@ -1,0 +1,13 @@
+---
+interface Props {
+	title: string;
+	class?: string;
+}
+
+const { title, class: className } = Astro.props;
+---
+
+<section class:list={[className]}>
+	<div class="gyoza-section-title">{title}</div>
+	<slot />
+</section>

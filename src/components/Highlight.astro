@@ -1,0 +1,12 @@
+---
+interface Props {
+	class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<span class:list={["gyoza-highlight", className]}>
+	<span class="gyoza-highlight__bg" aria-hidden="true"></span>
+	<slot />
+</span>

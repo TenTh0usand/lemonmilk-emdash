@@ -1,0 +1,304 @@
+/* ==========================================================================
+   Gyoza Global Base Styles (Scoped safely around EmDash UI & expressiveness)
+   ========================================================================== */
+
+*:where(:not([class*="emdash"]):not([class*="ec-"])),
+*:where(:not([class*="emdash"]):not([class*="ec-"]))::before,
+*:where(:not([class*="emdash"]):not([class*="ec-"]))::after {
+	box-sizing: border-box;
+}
+
+::selection {
+	background-color: rgb(var(--color-accent));
+	color: #ffffff;
+}
+
+:root[data-theme="dark"] ::selection,
+:root.dark ::selection {
+	background-color: rgb(var(--color-accent) / 0.3);
+	color: #ffffff;
+}
+
+html {
+	font-family: var(--font-body);
+	color: rgb(var(--color-text-primary));
+	background-color: rgb(var(--color-bg-root));
+	scroll-padding-top: 72px;
+	scroll-behavior: smooth;
+	scrollbar-gutter: stable;
+	overflow-x: clip;
+	-webkit-text-size-adjust: 100%;
+	transition: background-color 220ms ease, color 180ms ease;
+}
+
+body {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	overflow-x: clip;
+	color: rgb(var(--color-text-primary));
+	background-color: rgb(var(--color-bg-primary));
+	line-height: 1.65;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+* {
+	scrollbar-width: thin;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+ul,
+ol,
+figure,
+blockquote,
+dl,
+dd {
+	margin: 0;
+}
+
+ul,
+ol {
+	padding: 0;
+}
+
+img {
+	max-width: 100%;
+	height: auto;
+	display: block;
+}
+
+kbd {
+	font-family: var(--font-mono);
+}
+
+:where(:not([class*="emdash"]):not([class*="ec-"])):focus-visible {
+	outline: 2px solid rgb(var(--color-accent));
+	outline-offset: 2px;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+.skip-link {
+	position: fixed;
+	top: 0.5rem;
+	left: 0.5rem;
+	z-index: 300;
+	padding: 0.5rem 1rem;
+	border-radius: var(--radius-full);
+	background: rgb(var(--color-accent));
+	color: var(--on-primary);
+	font-size: 0.875rem;
+	font-weight: 600;
+	text-decoration: none;
+	transform: translateY(-200%);
+	transition: transform 150ms ease;
+}
+
+.skip-link:focus-visible {
+	transform: translateY(0);
+}
+
+.min-h-main {
+	min-height: calc(100vh - 200px);
+}
+
+.gyoza-main {
+	position: relative;
+	z-index: 1;
+	padding-top: var(--header-height);
+	flex: 1 0 auto;
+	background-color: rgb(var(--color-bg-primary));
+	transition: background-color 220ms ease;
+}
+
+.gyoza-head-gradient {
+	position: absolute;
+	z-index: -1;
+	top: 0;
+	inset-inline: 0;
+	height: 350px;
+	background: linear-gradient(
+		90deg,
+		rgb(var(--color-accent) / 0.06),
+		rgb(var(--color-accent) / 0.16)
+	);
+	-webkit-mask-image: linear-gradient(#000, transparent);
+	mask-image: linear-gradient(#000, transparent);
+	pointer-events: none;
+	animation: gyozaFadeIn 320ms var(--ease-out-expo) both;
+}
+
+.gyoza-container {
+	max-width: var(--container-max);
+	margin-inline: auto;
+	padding-inline: 1rem;
+}
+
+@media (min-width: 768px) {
+	.gyoza-container {
+		padding-inline: 2rem;
+	}
+}
+
+.gyoza-narrow {
+	max-width: var(--reading-max);
+	margin-inline: auto;
+	padding: 4rem 1rem;
+}
+
+.gyoza-text-accent {
+	color: rgb(var(--color-accent));
+}
+
+.gyoza-text-secondary {
+	color: rgb(var(--color-text-secondary));
+}
+
+.gyoza-border {
+	border-color: rgb(var(--color-border-primary));
+}
+
+.gyoza-highlight {
+	position: relative;
+	display: inline-block;
+	z-index: 1;
+}
+
+.gyoza-highlight__bg {
+	position: absolute;
+	z-index: -1;
+	top: 32%;
+	left: -0.1em;
+	right: -0.1em;
+	height: 42%;
+	background-color: rgb(var(--color-accent) / 0.28);
+	transform: rotate(-2.5deg);
+	border-radius: 3px;
+	pointer-events: none;
+}
+
+.gyoza-section-title {
+	margin-bottom: 1.75rem;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: rgb(var(--color-accent));
+}
+
+.gyoza-toast {
+	position: fixed;
+	bottom: 1.75rem;
+	left: 50%;
+	z-index: 250;
+	padding: 0.625rem 1.125rem;
+	border-radius: var(--radius-lg);
+	background: rgb(var(--color-text-primary));
+	color: rgb(var(--color-bg-primary));
+	font-size: 0.875rem;
+	font-weight: 500;
+	box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.28);
+	opacity: 0;
+	transform: translate(-50%, 1rem) scale(0.96);
+	pointer-events: none;
+	transition:
+		opacity 200ms ease,
+		transform 240ms var(--ease-out-expo);
+}
+
+.gyoza-toast.is-visible {
+	opacity: 1;
+	transform: translate(-50%, 0) scale(1);
+}
+
+/* Route progress bar (thin accent shimmer on SPA swap) */
+#route-progress {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+	z-index: 300;
+	background: rgb(var(--color-accent));
+	transform-origin: left center;
+	transform: scaleX(0);
+	opacity: 0;
+	pointer-events: none;
+	transition: transform 220ms var(--ease-standard), opacity 180ms ease;
+}
+
+#route-progress.is-loading {
+	opacity: 1;
+	transform: scaleX(0.68);
+}
+
+#route-progress.is-done {
+	opacity: 0;
+	transform: scaleX(1);
+}
+
+@keyframes gyozaFadeIn {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes gyozaRevealUp {
+	from {
+		opacity: 0;
+		transform: translateY(16px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+/* Reduced motion support (both OS preference and manual navbar toggle) */
+html.motion-reduced *,
+html.motion-reduced *::before,
+html.motion-reduced *::after {
+	animation-duration: 0.01ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0.01ms !important;
+	scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* Safe compatibility for EmDash Comments & Search inside dark/light */
+.emdash-comments,
+.emdash-comment-form {
+	color: rgb(var(--color-text-primary));
+}

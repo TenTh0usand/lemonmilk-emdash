@@ -3,12 +3,10 @@ export const prerender = false;
 
 import { search, SearchUnavailableError, type SearchResponse } from "emdash";
 import Base from "../layouts/Base.astro";
+import Highlight from "../components/Highlight.astro";
 
 const query = Astro.url.searchParams.get("q")?.trim() || "";
 
-// Use the FTS-backed search() API instead of loading every post and
-// filtering in JS. FTS scales as the post count grows, returns ranked
-// results, and handles tokenization/stemming.
 let searchResponse: SearchResponse = { items: [] };
 let searchUnavailable = false;
 if (query) {
@@ -30,9 +28,6 @@ function escapeHtml(text: string) {
 		.replaceAll("'", "&#39;");
 }
 
-// The snippet is cut from the first indexed field, which for posts is the
-// title. When it is the whole title, show its highlights in the heading
-// instead of repeating the title underneath.
 const rows = results.map((result) => {
 	const title = result.title ?? "Untitled";
 	const snippetIsTitle =
@@ -47,439 +42,188 @@ const rows = results.map((result) => {
 });
 
 const countLabel = nextCursor
-	? `Top ${rows.length} results`
-	: `${rows.length} ${rows.length === 1 ? "result" : "results"}`;
+	? `前 ${rows.length} 条匹配结果`
+	: `共 ${rows.length} 条匹配结果`;
 ---
 
-<Base
-	title={query ? `Search: ${query}` : "Search"}
-	description="Search blog posts"
->
-	<header class="m3-card search-header" data-reveal="hero">
-		<p class="eyebrow">Search</p>
-		<h1 class="search-header__title">
-			<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
-			<span>What are you looking for?</span>
-		</h1>
-		<form
-			method="get"
-			action="/search"
-			role="search"
-			aria-label="Posts"
-			class="search-form"
-		>
-			<label for="search-query" class="sr-only">Search posts</label>
-			<div class="search-field">
-				<svg
-					class="search-field__icon"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.8"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<circle cx="11" cy="11" r="7"></circle>
-					<path d="m20 20-3.5-3.5"></path>
-				</svg>
+<Base title={query ? `搜索: ${query}` : "搜索"} description="站内全文搜索">
+	<div class="gyoza-narrow">
+		<header class="search-head" data-gyoza-reveal>
+			<h1 class="search-title">
+				<Highlight>搜索</Highlight>
+			</h1>
+			<form method="get" action="/search" role="search" aria-label="Posts" class="search-form">
+				<label for="search-query" class="sr-only">Search posts</label>
 				<input
 					id="search-query"
-					class="search-field__input"
+					class="search-input"
 					type="search"
 					name="q"
 					value={query}
-					placeholder="Search posts"
+					placeholder="输入关键词搜索标题或正文..."
 					autofocus={!query}
 				/>
-				<button type="submit" class="btn search-field__submit">Search</button>
-			</div>
-		</form>
+				<button type="submit" class="search-btn">搜索</button>
+			</form>
+			{
+				!query && (
+					<p class="search-tip">
+						支持全文检索标题与正文，也可以直接浏览 <a href="/posts">全部文章</a> 或 <a href="/archives">归档</a>。
+					</p>
+				)
+			}
+		</header>
+
 		{
-			!query && (
-				<p class="search-hint">
-					Searches post titles and full text. Not sure where to start?{" "}
-					<a href="/posts">Browse all posts</a>.
-				</p>
+			query && (
+				<section class="search-results" aria-label="Search results">
+					{searchUnavailable ? (
+						<p class="search-tip">全文搜索服务暂不可用，请稍后重试。</p>
+					) : rows.length > 0 ? (
+						<>
+							<p class="search-summary">
+								「{query}」的检索结果：<strong>{countLabel}</strong>
+							</p>
+							<ol class="search-list">
+								{rows.map((row) => (
+									<li class="search-card" data-gyoza-reveal>
+										<a href={row.path} class="search-card__link">
+											<h2 class="search-card__title">
+												{row.titleHtml ? <Fragment set:html={row.titleHtml} /> : row.title}
+											</h2>
+											{row.snippet && <p class="search-card__snippet" set:html={row.snippet} />}
+											<span class="search-card__path">{row.path}</span>
+										</a>
+									</li>
+								))}
+							</ol>
+						</>
+					) : (
+						<p class="search-tip">
+							未找到与「{query}」相关的内容，试试其他关键词或查看 <a href="/posts">全部文章</a>。
+						</p>
+					)}
+				</section>
 			)
 		}
-	</header>
-
-	{
-		query && (
-			<section class="search-results-section" aria-label="Search results">
-				{searchUnavailable ? (
-					<div class="m3-card empty-state" data-reveal>
-						<h2 class="empty-state__title">Search isn't available right now</h2>
-						<p class="empty-state__text">
-							Full-text search is temporarily unavailable. Please try again later or browse all posts.
-						</p>
-						<div class="empty-state__actions">
-							<a href="/posts" class="btn btn--tonal">
-								Browse all posts
-							</a>
-						</div>
-					</div>
-				) : rows.length > 0 ? (
-					<>
-						<div class="search-head" data-reveal>
-							<p class="search-summary">
-								<span class="m3-accent-bar m3-accent-bar--small" aria-hidden="true"></span>
-								<span>
-									<strong>{countLabel}</strong> for “{query}”
-								</span>
-							</p>
-							<a href="/posts" class="arrow-link">
-								All posts
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="M5 12h14" />
-									<path d="m12 5 7 7-7 7" />
-								</svg>
-							</a>
-						</div>
-						<ol class="results-list" role="list">
-							{rows.map((row, index) => (
-								<li class="m3-card m3-card--interactive result-card" data-reveal>
-									<span class="result-card__index" aria-hidden="true">
-										{String(index + 1).padStart(2, "0")}
-									</span>
-									<div class="result-card__body">
-										<h2 class="result-card__title">
-											<a href={row.path} class="result-card__link">
-												{row.titleHtml ? (
-													<Fragment set:html={row.titleHtml} />
-												) : (
-													row.title
-												)}
-											</a>
-										</h2>
-										{row.snippet && (
-											<p class="result-card__snippet" set:html={row.snippet} />
-										)}
-										<p class="result-card__path">
-											<span dir="ltr">{row.path}</span>
-										</p>
-									</div>
-									<span class="result-card__enter" aria-hidden="true">
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2.1"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-										>
-											<path d="m9 18 6-6-6-6" />
-										</svg>
-									</span>
-								</li>
-							))}
-						</ol>
-					</>
-				) : (
-					<div class="m3-card empty-state" data-reveal>
-						<h2 class="empty-state__title">No results for “{query}”</h2>
-						<p class="empty-state__text">
-							Check the spelling, try fewer or different words, or browse
-							every post instead.
-						</p>
-						<div class="empty-state__actions">
-							<a href="/posts" class="btn btn--tonal">
-								Browse all posts
-							</a>
-						</div>
-					</div>
-				)}
-			</section>
-		)
-	}
+	</div>
 </Base>
 
 <style>
-	.search-header {
-		padding: 1.375rem 1.5rem 1.5rem;
-		min-width: 0;
+	.search-head {
+		margin-bottom: 2rem;
 	}
 
-	.search-header__title {
-		display: flex;
-		align-items: center;
-		gap: 0.625rem;
-		margin-top: 0.375rem;
-		font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.25rem);
+	.search-title {
+		font-size: 2.25rem;
 		font-weight: 700;
-		color: var(--on-surface);
+		margin-bottom: 1.25rem;
 	}
 
 	.search-form {
-		max-width: 40rem;
-		margin-top: 1.125rem;
+		display: flex;
+		gap: 0.625rem;
 	}
 
-	.search-field {
-		position: relative;
-	}
-
-	.search-field__icon {
-		position: absolute;
-		inset-inline-start: 1.125rem;
-		top: 50%;
-		width: 1.125rem;
-		height: 1.125rem;
-		translate: 0 -50%;
-		color: var(--on-surface-variant);
-		pointer-events: none;
-	}
-
-	.search-field__input {
-		display: block;
-		width: 100%;
-		height: 3.25rem;
-		padding-block: 0;
-		padding-inline: 2.875rem 6.75rem;
-		border: 1px solid var(--outline-variant);
-		border-radius: var(--shape-corner-full);
-		background: var(--surface-container-low);
-		color: var(--on-surface);
+	.search-input {
+		flex: 1 1 auto;
+		min-width: 0;
+		height: 2.75rem;
+		padding-inline: 1rem;
+		border-radius: 0.5rem;
+		border: 1px solid rgb(var(--color-border-primary));
+		background-color: rgb(var(--color-bg-secondary) / 0.55);
+		color: rgb(var(--color-text-primary));
 		font: inherit;
-		font-size: var(--font-size-base);
-		-webkit-appearance: none;
-		appearance: none;
-		transition:
-			border-color var(--m3e-duration-short) var(--m3e-easing-standard),
-			background-color var(--m3e-duration-short) var(--m3e-easing-standard),
-			box-shadow var(--m3e-duration-short) var(--m3e-easing-standard);
 	}
 
-	.search-field__input::placeholder {
-		color: var(--on-surface-variant);
+	.search-input:focus {
+		outline: none;
+		border-color: rgb(var(--color-accent));
 	}
 
-	.search-field__input::-webkit-search-cancel-button {
-		margin-inline-start: 0.5rem;
-		filter: grayscale(1);
+	.search-btn {
+		height: 2.75rem;
+		padding-inline: 1.25rem;
+		border-radius: 0.5rem;
+		border: 0;
+		background-color: rgb(var(--color-accent));
+		color: var(--on-primary);
+		font: inherit;
+		font-size: 0.9375rem;
+		font-weight: 600;
 		cursor: pointer;
 	}
 
-	.search-field__input:hover {
-		border-color: var(--outline);
-	}
-
-	.search-field__input:focus {
-		outline: 2px solid transparent;
-		border-color: var(--primary);
-		background: var(--surface-container-lowest);
-		box-shadow: 0 0 0 3px var(--color-brand-ring);
-	}
-
-	.search-field__submit {
-		position: absolute;
-		inset-block: 5px;
-		inset-inline-end: 5px;
-		min-height: 0;
-		height: auto;
-		padding: 0 1.25rem;
-	}
-
-	.search-hint {
+	.search-tip {
 		margin-top: 0.875rem;
 		font-size: 0.875rem;
-		color: var(--on-surface-variant);
+		color: rgb(var(--color-text-secondary));
 	}
 
-	.search-hint a {
-		color: var(--primary);
-		font-weight: 600;
+	.search-tip a {
+		color: rgb(var(--color-accent));
 		text-decoration: none;
 	}
 
-	.search-hint a:hover {
+	.search-tip a:hover {
 		text-decoration: underline;
 	}
 
-	.search-results-section {
-		display: flex;
-		flex-direction: column;
-		gap: 0.875rem;
-		min-width: 0;
-	}
-
-	.search-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
-		padding-inline: 0.25rem;
-	}
-
 	.search-summary {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-width: 0;
-		font-size: 0.9375rem;
-		color: var(--on-surface-variant);
-		overflow-wrap: anywhere;
+		margin-bottom: 1rem;
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-secondary));
 	}
 
-	.search-summary strong {
-		font-weight: 700;
-		color: var(--on-surface);
-	}
-
-	.results-list {
+	.search-list {
 		list-style: none;
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
-		min-width: 0;
 	}
 
-	.result-card {
-		position: relative;
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 1rem;
-		padding: 1.125rem 1.25rem;
-		min-width: 0;
-	}
-
-	.result-card:has(.result-card__link:focus-visible) {
-		outline: 2px solid var(--primary);
-		outline-offset: 2px;
-	}
-
-	.result-card__index {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		border-radius: var(--shape-corner-s);
-		background: var(--secondary-container);
-		color: var(--on-secondary-container);
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.result-card__body {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.25rem;
-		min-width: 0;
-	}
-
-	.result-card__title {
-		font-size: 1.125rem;
-		font-weight: 700;
-		line-height: 1.35;
-	}
-
-	.result-card__link {
-		color: var(--on-surface);
-		text-decoration: none;
-		transition: color var(--m3e-duration-short) var(--m3e-easing-standard);
-	}
-
-	.result-card:hover .result-card__link {
-		color: var(--primary);
-	}
-
-	.result-card__link::after {
-		content: "";
-		position: absolute;
-		inset: 0;
-		border-radius: inherit;
-	}
-
-	.result-card__link:focus-visible {
-		outline: none;
-	}
-
-	.result-card__snippet {
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-		max-width: 72ch;
-		font-size: 0.875rem;
-		line-height: 1.55;
-		color: var(--on-surface-variant);
-	}
-
-	.result-card__path {
-		margin-top: 0.125rem;
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-		color: var(--on-surface-variant);
-		min-width: 0;
-	}
-
-	.result-card__path span {
+	.search-card__link {
 		display: block;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		padding: 1rem 1.125rem;
+		border-radius: 0.625rem;
+		border: 1px solid rgb(var(--color-border-primary));
+		background-color: rgb(var(--color-bg-primary));
+		color: inherit;
+		text-decoration: none;
+		transition: border-color 150ms ease, background-color 150ms ease;
 	}
 
-	.result-card__enter {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2.25rem;
-		height: 2.25rem;
-		border-radius: var(--shape-corner-m);
-		background: var(--enter-btn-bg);
-		color: var(--primary);
-		transition:
-			background-color var(--m3e-duration-short) var(--m3e-easing-standard),
-			transform var(--m3e-duration-medium) var(--m3e-easing-emphasized-decelerate);
+	.search-card__link:hover {
+		border-color: rgb(var(--color-accent) / 0.5);
+		background-color: rgb(var(--color-accent) / 0.06);
 	}
 
-	.result-card:hover .result-card__enter {
-		background: var(--enter-btn-bg-hover);
-		transform: translateX(3px);
+	.search-card__title {
+		font-size: 1.125rem;
+		font-weight: 600;
+		color: rgb(var(--color-text-primary));
 	}
 
-	.result-card__enter svg {
-		width: 1.25rem;
-		height: 1.25rem;
+	.search-card__snippet {
+		margin-top: 0.35rem;
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-secondary));
 	}
 
-	/* FTS wraps matched terms in <mark> */
-	.results-list :global(mark) {
-		padding-inline: 3px;
-		border-radius: var(--shape-corner-xs);
-		background: var(--primary-container);
-		color: var(--on-primary-container);
-		-webkit-box-decoration-break: clone;
-		box-decoration-break: clone;
+	.search-card__snippet :global(mark),
+	.search-card__title :global(mark) {
+		padding-inline: 2px;
+		border-radius: 3px;
+		background: rgb(var(--color-accent) / 0.2);
+		color: rgb(var(--color-accent));
 	}
 
-	.empty-state__title {
-		overflow-wrap: anywhere;
-	}
-
-	@media (max-width: 560px) {
-		.result-card {
-			gap: 0.75rem;
-			padding: 1rem;
-		}
-
-		.result-card__enter {
-			display: none;
-		}
+	.search-card__path {
+		display: block;
+		margin-top: 0.35rem;
+		font-family: var(--font-mono);
+		font-size: 0.75rem;
+		color: rgb(var(--color-text-secondary));
 	}
 </style>

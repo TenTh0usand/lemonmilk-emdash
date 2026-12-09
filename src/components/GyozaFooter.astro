@@ -1,0 +1,205 @@
+---
+import { WidgetArea } from "emdash/ui";
+
+interface Props {
+	siteTitle: string;
+	totalWordCount: number;
+	startTime?: string;
+}
+
+const {
+	siteTitle,
+	totalWordCount,
+	startTime = "2024-04-14T00:00:00Z",
+} = Astro.props;
+
+const sinceYear = new Date(startTime).getFullYear();
+const thisYear = new Date().getFullYear();
+const copyDate =
+	sinceYear === thisYear ? String(thisYear) : `${sinceYear} - ${thisYear}`;
+const wordCountStr = `${(totalWordCount / 1000).toFixed(1)}k`;
+---
+
+<footer class="gyoza-footer">
+	<div class="gyoza-footer__content">
+		<div>
+			Powered by{" "}
+			<a href="https://astro.build/" target="_blank" rel="noopener noreferrer">Astro</a>{" "}
+			&amp;{" "}
+			<a href="https://emdashcms.com/" target="_blank" rel="noopener noreferrer">EmDash</a>{" "}
+			· Theme{" "}
+			<a href="https://github.com/lxchapu/astro-gyoza" target="_blank" rel="noopener noreferrer">Gyoza</a>
+		</div>
+
+		<div class="gyoza-footer__row">
+			<span>&copy;{copyDate} <a href="/">{siteTitle}</a>.</span>
+			<a href="/rss.xml">RSS</a>
+			<a href="/archives">归档</a>
+			<a href="/tags">标签</a>
+		</div>
+
+		<div class="gyoza-footer__row">
+			<span data-running-days={startTime}>已经运行了 0 天</span>
+			<span class="gyoza-footer__sep" aria-hidden="true">|</span>
+			<span>共写了 {wordCountStr} 字</span>
+		</div>
+	</div>
+
+	<div class="gyoza-footer__widgets">
+		<WidgetArea name="footer" />
+	</div>
+
+	<div class="gyoza-footer__theme">
+		<div class="theme-switch-pill" role="radiogroup" aria-label="Color theme">
+			<div id="gyoza-theme-thumb" class="theme-switch-pill__thumb" aria-hidden="true"></div>
+			<button
+				type="button"
+				class="theme-switch-pill__btn"
+				data-theme-choice="light"
+				role="radio"
+				aria-checked="false"
+				aria-label="Switch to light theme"
+				title="Light"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<circle cx="12" cy="12" r="4" />
+					<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="theme-switch-pill__btn"
+				data-theme-choice="system"
+				role="radio"
+				aria-checked="true"
+				aria-label="Switch to system theme"
+				title="System"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<rect x="2" y="3" width="20" height="14" rx="2" />
+					<path d="M8 21h8M12 17v4" />
+				</svg>
+			</button>
+			<button
+				type="button"
+				class="theme-switch-pill__btn"
+				data-theme-choice="dark"
+				role="radio"
+				aria-checked="false"
+				aria-label="Switch to dark theme"
+				title="Dark"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+				</svg>
+			</button>
+		</div>
+	</div>
+</footer>
+
+<style>
+	.gyoza-footer {
+		position: relative;
+		z-index: 1;
+		padding: 2rem 1rem 2.5rem;
+		border-top: 1px solid rgb(var(--color-border-primary));
+		background-color: rgb(var(--color-bg-primary));
+		color: rgb(var(--color-text-secondary));
+		font-size: 0.875rem;
+	}
+
+	.gyoza-footer__content {
+		text-align: center;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.gyoza-footer__row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem 0.625rem;
+	}
+
+	.gyoza-footer__sep {
+		opacity: 0.45;
+		user-select: none;
+	}
+
+	.gyoza-footer a {
+		color: rgb(var(--color-text-primary));
+		text-decoration: none;
+		transition: color 150ms ease;
+	}
+
+	.gyoza-footer a:hover {
+		color: rgb(var(--color-accent));
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.gyoza-footer__widgets {
+		max-width: var(--container-max);
+		margin: 1rem auto 0;
+		text-align: center;
+	}
+
+	.gyoza-footer__widgets:not(:has(.widget)) {
+		display: none;
+	}
+
+	.gyoza-footer__theme {
+		margin-top: 1.25rem;
+		display: flex;
+		justify-content: center;
+	}
+
+	.theme-switch-pill {
+		position: relative;
+		display: inline-flex;
+		padding: 3px;
+		border-radius: 9999px;
+		border: 1px solid rgb(var(--color-border-primary));
+		background-color: rgb(var(--color-bg-secondary) / 0.6);
+	}
+
+	.theme-switch-pill__thumb {
+		position: absolute;
+		top: 3px;
+		left: 0;
+		width: 32px;
+		height: 32px;
+		border-radius: 9999px;
+		background-color: rgb(var(--color-bg-primary));
+		box-shadow: 0 2px 8px rgb(0 0 0 / 0.14);
+		transform: translateX(36px);
+		transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.theme-switch-pill__btn {
+		position: relative;
+		z-index: 1;
+		width: 32px;
+		height: 32px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 0;
+		background: transparent;
+		color: rgb(var(--color-text-secondary));
+		cursor: pointer;
+		transition: color 160ms ease;
+	}
+
+	.theme-switch-pill__btn.is-active,
+	.theme-switch-pill__btn:hover {
+		color: rgb(var(--color-accent));
+	}
+
+	.theme-switch-pill__btn svg {
+		width: 1rem;
+		height: 1rem;
+	}
+</style>

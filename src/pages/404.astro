@@ -1,223 +1,72 @@
 ---
 import Base from "../layouts/Base.astro";
+import Highlight from "../components/Highlight.astro";
 ---
 
-<Base title="Page not found">
-	<section class="m3-card not-found" data-reveal="hero">
-		<div class="not-found__backdrop" aria-hidden="true"></div>
-		<div class="not-found__inner">
-			<p class="eyebrow not-found__code">Error 404</p>
-			<h1 class="not-found__title">
-				<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
-				<span>Page not found</span>
-			</h1>
-			<p class="not-found__lead">
-				The page you’re looking for doesn’t exist or may have moved.
-			</p>
-			<div class="not-found__actions">
-				<a href="/" class="btn">Go home</a>
-				<a href="/posts" class="btn btn--tonal">Browse posts</a>
-			</div>
-			<form
-				method="get"
-				action="/search"
-				role="search"
-				aria-label="Posts"
-				class="not-found__search"
-			>
-				<label for="not-found-query" class="sr-only">Search posts</label>
-				<svg
-					class="not-found__search-icon"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.8"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<circle cx="11" cy="11" r="7"></circle>
-					<path d="m20 20-3.5-3.5"></path>
-				</svg>
-				<input
-					id="not-found-query"
-					class="not-found__search-input"
-					type="search"
-					name="q"
-					placeholder="Or search posts"
-				/>
-				<button
-					type="submit"
-					class="btn not-found__search-submit"
-					aria-label="Search"
-				>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M5 12h14"></path>
-						<path d="m12 5 7 7-7 7"></path>
-					</svg>
-				</button>
-			</form>
+<Base title="404 - 页面未找到">
+	<div class="gyoza-narrow not-found-wrap" data-gyoza-reveal>
+		<h1 class="not-found-code">
+			<Highlight>404</Highlight>
+		</h1>
+		<p class="not-found-desc">你访问的页面不存在或已被移动。</p>
+		<div class="not-found-actions">
+			<a href="/" class="not-found-btn is-primary">返回首页</a>
+			<a href="/posts" class="not-found-btn">浏览文章</a>
+			<a href="/archives" class="not-found-btn">时间归档</a>
 		</div>
-	</section>
+	</div>
 </Base>
 
 <style>
-	.not-found {
-		position: relative;
-		overflow: hidden;
-		padding: clamp(2.5rem, 1.5rem + 4vw, 5rem) clamp(1.25rem, 1rem + 2vw, 2.5rem);
-		min-width: 0;
-	}
-
-	.not-found__backdrop {
-		position: absolute;
-		inset: 0;
-		background-image: radial-gradient(
-			circle,
-			var(--outline-variant) 1px,
-			transparent 1.5px
-		);
-		background-position: center;
-		background-size: 16px 16px;
-		mask-image: radial-gradient(
-			ellipse 55% 60% at 50% 50%,
-			#000 15%,
-			transparent 78%
-		);
-		opacity: 0.65;
-		pointer-events: none;
-	}
-
-	.not-found__inner {
-		position: relative;
+	.not-found-wrap {
+		min-height: 55vh;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		justify-content: center;
 		text-align: center;
-		min-width: 0;
+		gap: 1.25rem;
 	}
 
-	.not-found__code {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-height: 1.875rem;
-		padding: 0.125rem 0.875rem;
-		border-radius: var(--shape-corner-full);
-		background: var(--secondary-container);
-		color: var(--on-secondary-container);
-	}
-
-	.not-found__code::before {
-		content: "";
-		width: 6px;
-		height: 6px;
-		border-radius: var(--shape-corner-full);
-		background: var(--primary);
-	}
-
-	.not-found__title {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.625rem;
-		margin-top: 1rem;
-		font-size: clamp(1.75rem, 1.35rem + 1.5vw, 2.5rem);
+	.not-found-code {
+		font-family: var(--font-atkinson), var(--font-body);
+		font-size: clamp(3.5rem, 8vw, 5.5rem);
 		font-weight: 700;
-		color: var(--on-surface);
+		line-height: 1;
 	}
 
-	.not-found__lead {
-		margin-top: 0.625rem;
-		max-width: 40ch;
-		text-wrap: balance;
+	.not-found-desc {
 		font-size: 1rem;
-		color: var(--on-surface-variant);
+		color: rgb(var(--color-text-secondary));
 	}
 
-	.not-found__actions {
+	.not-found-actions {
+		margin-top: 0.5rem;
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 0.75rem;
-		margin-top: 1.75rem;
 	}
 
-	.not-found__search {
-		position: relative;
-		width: min(100%, 22rem);
-		margin-top: 1.5rem;
+	.not-found-btn {
+		padding: 0.5rem 1.125rem;
+		border-radius: 0.5rem;
+		border: 1px solid rgb(var(--color-border-primary));
+		color: rgb(var(--color-text-primary));
+		font-size: 0.875rem;
+		font-weight: 500;
+		text-decoration: none;
+		transition: background-color 150ms ease, border-color 150ms ease;
 	}
 
-	.not-found__search-icon {
-		position: absolute;
-		inset-inline-start: 1rem;
-		top: 50%;
-		width: 1rem;
-		height: 1rem;
-		translate: 0 -50%;
-		color: var(--on-surface-variant);
-		pointer-events: none;
+	.not-found-btn:hover {
+		border-color: rgb(var(--color-accent));
+		background-color: rgb(var(--color-accent) / 0.1);
 	}
 
-	.not-found__search-input {
-		display: block;
-		width: 100%;
-		height: 2.875rem;
-		padding-block: 0;
-		padding-inline: 2.625rem 3.125rem;
-		border: 1px solid var(--outline-variant);
-		border-radius: var(--shape-corner-full);
-		background: var(--surface-container-low);
-		color: var(--on-surface);
-		font: inherit;
-		font-size: var(--font-size-base);
-		-webkit-appearance: none;
-		appearance: none;
-		transition:
-			border-color var(--m3e-duration-short) var(--m3e-easing-standard),
-			background-color var(--m3e-duration-short) var(--m3e-easing-standard),
-			box-shadow var(--m3e-duration-short) var(--m3e-easing-standard);
-	}
-
-	.not-found__search-input::placeholder {
-		color: var(--on-surface-variant);
-	}
-
-	.not-found__search-input::-webkit-search-cancel-button {
-		filter: grayscale(1);
-		cursor: pointer;
-	}
-
-	.not-found__search-input:hover {
-		border-color: var(--outline);
-	}
-
-	.not-found__search-input:focus {
-		outline: 2px solid transparent;
-		border-color: var(--primary);
-		background: var(--surface-container-lowest);
-		box-shadow: 0 0 0 3px var(--color-brand-ring);
-	}
-
-	.not-found__search-submit {
-		position: absolute;
-		top: 5px;
-		inset-inline-end: 5px;
-		width: 2.25rem;
-		height: 2.25rem;
-		min-height: 0;
-		padding: 0;
-	}
-
-	.not-found__search-submit svg:dir(rtl) {
-		scale: -1 1;
+	.not-found-btn.is-primary {
+		border-color: transparent;
+		background-color: rgb(var(--color-accent));
+		color: var(--on-primary);
 	}
 </style>

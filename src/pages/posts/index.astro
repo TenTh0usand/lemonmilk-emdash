@@ -1,8 +1,9 @@
 ---
 import { getEmDashCollection, getTermsForEntries } from "emdash";
 import Base from "../../layouts/Base.astro";
+import Highlight from "../../components/Highlight.astro";
 import PostCard from "../../components/PostCard.astro";
-import Pagination from "../../components/Pagination.astro";
+import PostPagination from "../../components/PostPagination.astro";
 
 const cursor = Astro.url.searchParams.get("cursor") || undefined;
 const {
@@ -11,121 +12,89 @@ const {
 	nextCursor,
 } = await getEmDashCollection("posts", {
 	orderBy: { published_at: "desc" },
-	limit: 20,
+	limit: 12,
 	cursor,
 });
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
-const entryIds = posts.map((p) => p.data.id);
-const [tagsByEntry, catsByEntry] = await Promise.all([
-	getTermsForEntries("posts", entryIds, "tag"),
-	getTermsForEntries("posts", entryIds, "category"),
-]);
+const catsByEntry = await getTermsForEntries(
+	"posts",
+	posts.map((p) => p.data.id),
+	"category",
+);
 
-const postsWithTerms = posts.map((post) => ({
+const streamPosts = posts.map((post) => ({
 	post,
-	tags: (tagsByEntry.get(post.data.id) ?? []).map((t) => ({
-		slug: t.slug,
-		label: t.label,
-	})),
-	category: (catsByEntry.get(post.data.id) ?? []).map((c) => ({
-		slug: c.slug,
-		label: c.label,
-	}))[0] ?? null,
+	category:
+		(catsByEntry.get(post.data.id) ?? []).map((c) => ({
+			slug: c.slug,
+			label: c.label,
+		}))[0] ?? null,
 }));
 ---
 
-<Base title="All Posts" description="Browse all blog posts">
-	<header class="m3-card archive-header" data-reveal="hero">
-		<p class="eyebrow">Archive</p>
-		<h1 class="archive-header__title">
-			<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
-			<span>All Posts</span>
-		</h1>
-		<p class="archive-header__lead">Every published post, newest first.</p>
-	</header>
+<Base title="全部文章" description="按发布时间倒序浏览所有博客文章">
+	<div class="gyoza-narrow">
+		<header class="archive-page-head" data-gyoza-reveal>
+			<h1 class="archive-page-title">
+				<Highlight>全部文章</Highlight>
+			</h1>
+			<p class="archive-page-sub">按时间倒序浏览所有已发布文章。</p>
+			<hr class="archive-hr" />
+		</header>
 
-	<section class="archive-stream" aria-label="Post archive">
 		{
-			posts.length === 0 ? (
-				<div class="m3-card empty-state" data-reveal>
-					<h2 class="empty-state__title">
-						{cursor ? "No more posts" : "No posts yet"}
-					</h2>
-					<p class="empty-state__text">
-						{cursor
-							? "You have reached the end of the archive."
-							: "Published posts will show up here."}
-					</p>
-					{cursor && (
-						<div class="empty-state__actions">
-							<a href="/posts" class="btn btn--ghost">
-								First page
-							</a>
-						</div>
-					)}
-				</div>
+			streamPosts.length === 0 ? (
+				<p class="archive-empty">暂无文章。</p>
 			) : (
 				<>
-					<ol class="archive__list">
-						{postsWithTerms.map(({ post, tags, category }) => (
+					<ul class="archive-post-list">
+						{streamPosts.map(({ post, category }, idx) => (
 							<li>
-								<PostCard
-									post={post}
-									tags={tags}
-									category={category}
-									variant="row"
-									headingLevel={2}
-								/>
+								<PostCard post={post} category={category} headingLevel={2} priority={idx === 0} />
 							</li>
 						))}
-					</ol>
-					<Pagination
-						basePath="/posts"
-						cursor={cursor}
-						nextCursor={nextCursor}
-					/>
+					</ul>
+					<PostPagination basePath="/posts" cursor={cursor} nextCursor={nextCursor} />
 				</>
 			)
 		}
-	</section>
+	</div>
 </Base>
 
 <style>
-	.archive-header {
-		padding: 1.375rem 1.5rem;
+	.archive-page-head {
+		margin-bottom: 2rem;
 	}
 
-	.archive-header__title {
-		display: flex;
-		align-items: center;
-		gap: 0.625rem;
-		margin-top: 0.375rem;
-		font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.25rem);
+	.archive-page-title {
+		font-size: 2.25rem;
 		font-weight: 700;
-		color: var(--on-surface);
+		margin-bottom: 0.75rem;
 	}
 
-	.archive-header__lead {
-		margin-top: 0.375rem;
-		font-size: 0.9375rem;
-		color: var(--on-surface-variant);
+	.archive-page-sub {
+		color: rgb(var(--color-text-secondary));
 	}
 
-	.archive-stream {
-		min-width: 0;
+	.archive-hr {
+		margin-top: 1rem;
+		width: 100px;
+		border: 0;
+		border-top: 1px solid rgb(var(--color-border-primary));
 	}
 
-	.archive__list {
+	.archive-empty {
+		color: rgb(var(--color-text-secondary));
+	}
+
+	.archive-post-list {
 		list-style: none;
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-		min-width: 0;
+		margin-block: -1rem;
 	}
 
-	.archive__list > li {
-		min-width: 0;
+	.archive-post-list > li + li {
+		border-top: 1px dashed rgb(var(--color-border-primary) / 0.75);
 	}
 </style>

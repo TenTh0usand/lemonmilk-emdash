@@ -1,0 +1,112 @@
+---
+interface Props {
+	categories: Array<{
+		label: string;
+		slug: string;
+		count?: number;
+	}>;
+}
+
+const { categories } = Astro.props;
+---
+
+{
+	categories.length === 0 ? (
+		<div class="cat-empty">暂无分类</div>
+	) : (
+		<div class="cat-list">
+			{categories.map((cat) => (
+				<a class="cat-item group" href={`/category/${cat.slug}`}>
+					<div class="cat-item__bg" aria-hidden="true" />
+					<div class="cat-item__inner">
+						<svg
+							class="cat-item__icon"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.8"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+						</svg>
+						<span class="cat-item__name">{cat.label}</span>
+						{cat.count !== undefined && (
+							<span class="cat-item__count">{cat.count}</span>
+						)}
+					</div>
+				</a>
+			))}
+		</div>
+	)
+}
+
+<style>
+	.cat-empty {
+		text-align: center;
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-secondary));
+	}
+
+	.cat-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.625rem;
+	}
+
+	.cat-item {
+		position: relative;
+		display: block;
+		color: rgb(var(--color-text-primary));
+		text-decoration: none;
+	}
+
+	.cat-item__bg {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		border-radius: 0.5rem;
+		background-color: rgb(var(--color-accent) / 0.1);
+		transition:
+			background-color 180ms ease,
+			transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.cat-item:hover .cat-item__bg {
+		background-color: rgb(var(--color-accent) / 0.2);
+		transform: scale(1.03);
+	}
+
+	.cat-item__inner {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.5rem 0.75rem;
+		font-size: 0.875rem;
+		user-select: none;
+	}
+
+	.cat-item__icon {
+		width: 1rem;
+		height: 1rem;
+		flex-shrink: 0;
+		color: rgb(var(--color-accent));
+	}
+
+	.cat-item__name {
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.cat-item__count {
+		flex-shrink: 0;
+		font-variant-numeric: tabular-nums;
+		color: rgb(var(--color-text-secondary));
+	}
+</style>

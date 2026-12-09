@@ -2,7 +2,6 @@
 import {
 	getEmDashEntry,
 	getEmDashCollection,
-	getTermsForEntries,
 	getSeoMeta,
 	decodeSlug,
 	getSiteSettings,
@@ -11,14 +10,14 @@ import { Image, PortableText } from "emdash/ui";
 import { Comments, CommentForm } from "emdash/ui/comments";
 import Base from "../../layouts/Base.astro";
 import Byline from "../../components/Byline.astro";
-import PostCard from "../../components/PostCard.astro";
+import Highlight from "../../components/Highlight.astro";
+import SectionBlock from "../../components/SectionBlock.astro";
+import PostCopyright from "../../components/PostCopyright.astro";
 import { formatDate } from "../../utils/locale";
 import { extractText, getReadingTime } from "../../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
-import "../../styles/prose.css";
 
 const slug = decodeSlug(Astro.params.slug);
-
 if (!slug) {
 	return Astro.rewrite("/404");
 }
@@ -48,9 +47,9 @@ function getImageUrl(img: unknown): string | undefined {
 	}
 	return undefined;
 }
+
 const featuredImageUrl = getImageUrl(post.data.featured_image);
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
-
 const seo = getSeoMeta(post, {
 	siteTitle,
 	siteUrl: Astro.url.origin,
@@ -61,39 +60,23 @@ const seo = getSeoMeta(post, {
 const bylines = post.data.bylines ?? [];
 const readingTime = getReadingTime(post.data.content);
 const plainText = extractText(post.data.content).trim();
-const wordCount = plainText ? plainText.split(/\s+/).filter(Boolean).length : 0;
-
+const wordCount = plainText.replace(/\s+/g, "").length;
 const tags = post.data.terms?.tag ?? [];
 const categories = post.data.terms?.category ?? [];
 
-const { entries: recentPosts, cacheHint: recentPostsCacheHint } =
-	await getEmDashCollection("posts", {
-		orderBy: { published_at: "desc" },
-		limit: 4,
-	});
-if (Astro.cache?.enabled) Astro.cache.set(recentPostsCacheHint);
-const otherPosts = recentPosts.filter((p) => p.id !== post.id).slice(0, 3);
+const { entries: allPosts, cacheHint: listCacheHint } = await getEmDashCollection("posts", {
+	orderBy: { published_at: "desc" },
+	limit: 50,
+});
+if (Astro.cache?.enabled) Astro.cache.set(listCacheHint);
 
-const otherEntryIds = otherPosts.map((p) => p.data.id);
-const [otherTagsByEntry, otherCatsByEntry] = await Promise.all([
-	getTermsForEntries("posts", otherEntryIds, "tag"),
-	getTermsForEntries("posts", otherEntryIds, "category"),
-]);
-const otherPostsWithTags = otherPosts.map((p) => ({
-	post: p,
-	tags: (otherTagsByEntry.get(p.data.id) ?? []).map((t) => ({
-		slug: t.slug,
-		label: t.label,
-	})),
-	category:
-		(otherCatsByEntry.get(p.data.id) ?? []).map((c) => ({
-			slug: c.slug,
-			label: c.label,
-		}))[0] ?? null,
-}));
+const currentIdx = allPosts.findIndex((p) => p.id === post.id);
+const prevPost = currentIdx >= 0 && currentIdx < allPosts.length - 1 ? allPosts[currentIdx + 1] : undefined;
+const nextPost = currentIdx > 0 ? allPosts[currentIdx - 1] : undefined;
 
-const publishedAt = post.data.publishedAt ?? null;
-const publishDate = publishedAt ? formatDate(publishedAt, "long") : null;
+const publishedAt = post.data.publishedAt ?? post.data.updatedAt;
+const publishDate = formatDate(publishedAt, "long");
+const lastModDate = formatDate(post.data.updatedAt, "long");
 
 const HEADING_STYLES = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 const hasHeadings = (post.data.content ?? []).some(
@@ -115,424 +98,449 @@ const hasHeadings = (post.data.content ?? []).some(
 	publishedTime={post.data.publishedAt?.toISOString() ?? null}
 	modifiedTime={post.data.updatedAt.toISOString()}
 	content={{ collection: "posts", id: post.data.id, slug }}
+	showHeadGradient={true}
 	isPostPage={true}
 	hasHeadings={hasHeadings}
-	hasComments={true}
+	headerMeta={{
+		title: post.data.title || "Untitled",
+		description: categories[0]?.label || publishDate,
+		slug: Astro.url.pathname,
+	}}
 >
-	<article class="m3-card post-article" data-reveal="hero">
-		<header class="post-article__header">
-			<div class="post-article__top-row">
-				<a href="/posts" class="arrow-link back-link">
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M19 12H5" />
-						<path d="m12 19-7-7 7-7" />
-					</svg>
-					All posts
-				</a>
-
-				<div class="post-article__metrics">
-					{
-						wordCount > 0 && (
-							<span class="post-metric">
-								<span class="post-metric__icon" aria-hidden="true">
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.8"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-									>
-										<path d="M4 7h16M4 12h16M4 17h10" />
-									</svg>
-								</span>
-								<span>{wordCount} words</span>
-							</span>
-						)
-					}
-					<span class="post-metric">
-						<span class="post-metric__icon" aria-hidden="true">
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.8"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							>
-								<circle cx="12" cy="12" r="9" />
-								<path d="M12 7v5l3 2" />
-							</svg>
-						</span>
-						<span>{readingTime} min read</span>
-					</span>
-				</div>
-			</div>
-
-			<div class="post-article__title-row">
-				<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
-				<h1 class="post-article__title" {...post.edit.title}>
+	<div class="gyoza-container gyoza-post-layout">
+		<div class="gyoza-post-header-slot" data-gyoza-reveal>
+			<header class="gyoza-post-header">
+				<h1 class="gyoza-post-title" {...post.edit.title}>
 					{post.data.title}
 				</h1>
-				<button
-					id="copy-post-link"
-					type="button"
-					class="icon-btn post-article__copy-btn m3-state-layer"
-					aria-label="Copy link to article"
-					title="Copy link"
+
+				{
+					post.data.excerpt && (
+						<p class="gyoza-post-excerpt" {...post.edit.excerpt}>
+							{post.data.excerpt}
+						</p>
+					)
+				}
+
+				<div class="gyoza-post-meta-row">
+					<time datetime={publishedAt.toISOString()}>{publishDate}</time>
+					{wordCount > 0 && <span>· {wordCount} 字</span>}
+					<span>· 预计阅读 {readingTime} 分钟</span>
+					{bylines.length > 0 && <Byline bylines={bylines} layout="inline" max={3} size="xs" />}
+				</div>
+
+				<div class="gyoza-post-taxonomy-row">
+					{
+						categories.map((cat) => (
+							<a class="taxonomy-chip" href={`/category/${cat.slug}`}>
+								📁 {cat.label}
+							</a>
+						))
+					}
+					{
+						tags.map((tag) => (
+							<a class="taxonomy-chip" href={`/tag/${tag.slug}`}>
+								#{tag.label}
+							</a>
+						))
+					}
+				</div>
+
+				<div
+					class="gyoza-outdate-banner"
+					data-outdate-iso={post.data.updatedAt.toISOString()}
+					hidden
 				>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.8"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-						<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-					</svg>
-				</button>
-			</div>
+					这篇文章最后修改于 {lastModDate}，部分内容可能已经不适用，如有疑问欢迎联系或留言交流。
+				</div>
+			</header>
+		</div>
 
+		<article class="gyoza-post-article" data-gyoza-reveal>
 			{
-				post.data.excerpt && (
-					<p class="post-article__lead" {...post.edit.excerpt}>
-						{post.data.excerpt}
-					</p>
-				)
-			}
-
-			<div class="post-article__meta">
-				{
-					bylines.length > 0 && (
-						<Byline bylines={bylines} layout="inline" max={3} size="sm" />
-					)
-				}
-				{
-					publishedAt && (
-						<span class="post-article__meta-chip">
-							<span class="m3-meta-icon" aria-hidden="true">
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.8"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								>
-									<rect x="3" y="4" width="18" height="18" rx="2" />
-									<path d="M16 2v4M8 2v4M3 10h18" />
-								</svg>
-							</span>
-							<time datetime={publishedAt.toISOString()}>{publishDate}</time>
-						</span>
-					)
-				}
-				{
-					categories.map((cat) => (
-						<span class="post-article__meta-chip">
-							<span class="m3-meta-icon" aria-hidden="true">
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.8"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								>
-									<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-								</svg>
-							</span>
-							<a href={`/category/${cat.slug}`} class="post-article__meta-link">
-								{cat.label}
-							</a>
-						</span>
-					))
-				}
-			</div>
-
-			{
-				tags.length > 0 && (
-					<div class="post-article__tags" aria-label="Tags">
-						{tags.map((t) => (
-							<a href={`/tag/${t.slug}`} class="m3-blog-tagbadge">
-								<span class="m3-blog-tagbadge__text">#&nbsp;{t.label}</span>
-							</a>
-						))}
+				post.data.featured_image && (
+					<div class="gyoza-post-cover" {...post.edit.featured_image}>
+						<Image
+							image={post.data.featured_image}
+							sizes="(min-width: 1024px) 780px, 95vw"
+							priority
+						/>
 					</div>
 				)
 			}
-		</header>
 
-		{
-			!post.data.featured_image && (
-				<div class="post-article__divider" aria-hidden="true"></div>
-			)
-		}
+			<div id="markdown-wrapper" class="markdown" data-post-content>
+				<PortableText value={post.data.content} />
+			</div>
+		</article>
 
-		{
-			post.data.featured_image && (
-				<div class="post-hero__media" {...post.edit.featured_image}>
-					<Image
-						image={post.data.featured_image}
-						sizes="(min-width: 1280px) 780px, 95vw"
-						priority
-					/>
-				</div>
-			)
-		}
+		<!-- Sticky Desktop Hover-Reveal Bar TOC & Quick Actions -->
+		<aside class="gyoza-post-aside" aria-label="文章目录与操作">
+			<div class="gyoza-post-aside__sticky">
+				{
+					hasHeadings && (
+						<SectionBlock title="目录">
+							<ul id="gyoza-toc-list" class="gyoza-toc-list"></ul>
+							<hr class="gyoza-toc-hr" />
+							<div id="gyoza-reading-progress" class="gyoza-reading-progress">
+								进度 0%
+							</div>
+						</SectionBlock>
+					)
+				}
 
-		<div class="prose post-article__prose" data-post-content>
-			<PortableText value={post.data.content} />
-		</div>
-	</article>
-
-	<section class="m3-card post-comments" aria-labelledby="comments-title" data-reveal>
-		<h2 id="comments-title" class="post-comments__heading">
-			<span class="m3-accent-bar m3-accent-bar--small" aria-hidden="true"></span>
-			<span>Discussion</span>
-		</h2>
-		<Comments collection="posts" contentId={post.data.id} threaded />
-		<CommentForm collection="posts" contentId={post.data.id} />
-	</section>
-
-	{
-		otherPostsWithTags.length > 0 && (
-			<section class="related-section" aria-labelledby="continue-reading" data-reveal>
-				<div class="related-head">
-					<h2 id="continue-reading" class="related-head__title">
-						<span class="m3-accent-bar m3-accent-bar--small" aria-hidden="true"></span>
-						<span>Continue reading</span>
-					</h2>
-					<a href="/posts" class="arrow-link">
-						All posts
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="M5 12h14" />
-							<path d="m12 5 7 7-7 7" />
+				<div class="gyoza-action-aside">
+					<button
+						type="button"
+						class="gyoza-aside-btn"
+						data-open-share
+						aria-label="分享本文"
+						title="分享本文"
+					>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<circle cx="18" cy="5" r="3" />
+							<circle cx="6" cy="12" r="3" />
+							<circle cx="18" cy="19" r="3" />
+							<path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
 						</svg>
-					</a>
+					</button>
+					<button
+						type="button"
+						class="gyoza-aside-btn"
+						data-copy-link={Astro.url.href}
+						aria-label="复制文章链接"
+						title="复制文章链接"
+					>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+							<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+						</svg>
+					</button>
+					<button
+						type="button"
+						class="gyoza-aside-btn"
+						data-jump-comments
+						aria-label="跳至评论区"
+						title="评论交流"
+					>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+						</svg>
+					</button>
 				</div>
-				<div class="post-grid">
-					{otherPostsWithTags.map(({ post: p, tags: postTags, category }) => (
-						<PostCard
-							post={p}
-							tags={postTags}
-							category={category}
-							variant="card"
-							headingLevel={3}
-						/>
-					))}
+			</div>
+		</aside>
+
+		<div class="gyoza-post-footer-slot" data-gyoza-reveal>
+			<PostCopyright
+				title={post.data.title || "Untitled"}
+				authorName={bylines[0]?.byline.displayName || siteTitle}
+				url={Astro.url.href}
+				lastModStr={lastModDate}
+			/>
+
+			<nav class="gyoza-post-nav" aria-label="相邻文章">
+				<div>
+					{
+						prevPost && (
+							<a class="post-nav-link" href={`/posts/${prevPost.id}`}>
+								<span>←</span>
+								<span>{prevPost.data.title}</span>
+							</a>
+						)
+					}
 				</div>
+				<div class="post-nav-right">
+					{
+						nextPost && (
+							<a class="post-nav-link" href={`/posts/${nextPost.id}`}>
+								<span>{nextPost.data.title}</span>
+								<span>→</span>
+							</a>
+						)
+					}
+				</div>
+			</nav>
+
+			<section id="comments-section" class="gyoza-comments-box" aria-labelledby="comments-heading">
+				<h2 id="comments-heading" class="gyoza-comments-title">
+					<Highlight>评论交流</Highlight>
+				</h2>
+				<Comments collection="posts" contentId={post.data.id} threaded />
+				<CommentForm collection="posts" contentId={post.data.id} />
 			</section>
-		)
-	}
+		</div>
+	</div>
 </Base>
 
 <style>
-	.post-article {
-		padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem);
+	.gyoza-post-layout {
+		padding-block: 3.5rem 5rem;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 2.5rem;
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-post-layout {
+			grid-template-columns: minmax(0, 1fr) 260px;
+			gap: 2.5rem 2.75rem;
+		}
+	}
+
+	.gyoza-post-header-slot,
+	.gyoza-post-article,
+	.gyoza-post-footer-slot {
 		min-width: 0;
 	}
 
-	.post-article__header {
+	@media (min-width: 1024px) {
+		.gyoza-post-header-slot,
+		.gyoza-post-footer-slot {
+			grid-column: 1 / -1;
+		}
+		.gyoza-post-article {
+			grid-column: 1;
+		}
+	}
+
+	.gyoza-post-header {
+		margin-bottom: 1rem;
 		display: flex;
 		flex-direction: column;
-		gap: 0.875rem;
-	}
-
-	.post-article__top-row {
-		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
+		text-align: center;
+		gap: 1rem;
 	}
 
-	.back-link:hover svg {
-		transform: translateX(-3px);
+	.gyoza-post-title {
+		max-width: 24ch;
+		font-size: clamp(1.875rem, 1.35rem + 1.8vw, 2.75rem);
+		font-weight: 800;
+		line-height: 1.2;
+		color: rgb(var(--color-text-primary));
+		text-wrap: balance;
 	}
 
-	.post-article__metrics {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.875rem;
-		font-size: 0.8125rem;
-		color: var(--on-surface-variant);
-		font-variant-numeric: tabular-nums;
-	}
-
-	.post-metric {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-	}
-
-	.post-metric__icon {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 1.5rem;
-		height: 1.5rem;
-		border-radius: var(--shape-corner-xs);
-		background: var(--surface-container-high);
-		color: var(--primary);
-	}
-
-	.post-metric__icon svg {
-		width: 0.875rem;
-		height: 0.875rem;
-	}
-
-	.post-article__title-row {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		min-width: 0;
-	}
-
-	.post-article__title {
-		flex: 1;
-		min-width: 0;
-		font-size: clamp(1.625rem, 1.25rem + 1.4vw, 2.25rem);
-		font-weight: 700;
-		line-height: 1.22;
-		color: var(--on-surface);
-	}
-
-	.post-article__copy-btn {
-		flex-shrink: 0;
-		background: var(--btn-regular-bg);
-	}
-
-	.post-article__copy-btn.is-copied {
-		background: var(--primary-container);
-		color: var(--on-primary-container);
-	}
-
-	.post-article__lead {
+	.gyoza-post-excerpt {
+		max-width: 58ch;
 		font-size: 1.0625rem;
 		line-height: 1.6;
-		color: var(--on-surface-variant);
+		color: rgb(var(--color-text-secondary));
 	}
 
-	.post-article__meta {
+	.gyoza-post-meta-row,
+	.gyoza-post-taxonomy-row {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.625rem 1rem;
-		color: var(--on-surface-variant);
-	}
-
-	.post-article__meta-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.5rem;
+		justify-content: center;
+		gap: 0.5rem 0.875rem;
 		font-size: 0.875rem;
-		font-weight: 500;
+		color: rgb(var(--color-text-secondary));
 	}
 
-	.post-article__meta-link {
-		color: var(--on-surface-variant);
+	.taxonomy-chip {
+		color: rgb(var(--color-text-secondary));
 		text-decoration: none;
+		text-underline-offset: 3px;
+		transition: color 150ms ease;
 	}
 
-	.post-article__meta-link:hover {
-		color: var(--primary);
+	.taxonomy-chip:hover {
+		color: rgb(var(--color-accent));
+		text-decoration: underline;
+		text-decoration-style: dashed;
 	}
 
-	.post-article__tags {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
+	.gyoza-outdate-banner {
+		margin-top: 0.5rem;
+		padding: 0.75rem 1rem;
+		border-radius: 0.5rem;
+		background-color: rgb(252 211 77 / 0.12);
+		border: 1px solid rgb(252 211 77 / 0.5);
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-primary));
 	}
 
-	.post-article__divider {
-		border-bottom: 1px dashed var(--outline-variant);
-		margin-block: 1.25rem 1.5rem;
+	.gyoza-outdate-banner[hidden] {
+		display: none;
 	}
 
-	.post-hero__media {
-		position: relative;
+	.gyoza-post-cover {
+		margin-bottom: 2.25rem;
+		border-radius: 0.75rem;
 		overflow: hidden;
+		background-color: rgb(var(--color-bg-secondary));
 		aspect-ratio: 2 / 1;
-		margin-block: 1.25rem 1.75rem;
-		border-radius: var(--shape-corner-l);
-		background: var(--surface-container);
 	}
 
-	.post-hero__media :global(img) {
+	.gyoza-post-cover :global(img) {
 		width: 100%;
-		max-width: none;
 		height: 100%;
 		object-fit: cover;
 	}
 
-	.post-article__prose {
-		margin-top: 1.25rem;
+	.gyoza-post-aside {
+		display: none;
 	}
 
-	.post-comments {
-		padding: clamp(1.25rem, 1rem + 1vw, 1.875rem);
-		margin-top: 0;
+	@media (min-width: 1024px) {
+		.gyoza-post-aside {
+			display: block;
+			grid-column: 2;
+		}
 	}
 
-	.post-comments__heading {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		margin-bottom: 1rem;
-		font-size: 1.25rem;
-		font-weight: 700;
-		color: var(--on-surface);
+	.gyoza-post-aside__sticky {
+		position: sticky;
+		top: 5rem;
 	}
 
-	.related-section {
+	/* Gyoza Signature Hover-Reveal Bar TOC */
+	.gyoza-toc-list {
+		list-style: none;
+		max-height: min(380px, calc(100vh - 260px));
+		overflow-y: auto;
+		scrollbar-width: none;
 		display: flex;
 		flex-direction: column;
-		gap: 0.875rem;
-		min-width: 0;
-	}
-
-	.related-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 1rem;
-		padding-inline: 0.25rem;
-	}
-
-	.related-head__title {
-		display: flex;
-		align-items: center;
 		gap: 0.5rem;
-		font-size: 1.125rem;
-		font-weight: 700;
-		color: var(--on-surface);
+		font-size: 0.875rem;
 	}
 
-	@media (max-width: 640px) {
-		.post-hero__media {
-			aspect-ratio: 16 / 9;
-			border-radius: var(--shape-corner-m);
-		}
+	.gyoza-toc-list :global(.gyoza-toc-item) {
+		position: relative;
+		line-height: 1.45;
+	}
+
+	.gyoza-toc-list :global(.gyoza-toc-bar) {
+		position: absolute;
+		left: 0;
+		top: 0.5rem;
+		height: 4px;
+		border-radius: 9999px;
+		background-color: rgb(var(--color-border-primary));
+		transition: background-color 180ms ease;
+	}
+
+	.gyoza-toc-list :global(.gyoza-toc-item.is-active .gyoza-toc-bar) {
+		background-color: rgb(var(--color-accent));
+	}
+
+	.gyoza-toc-list :global(.gyoza-toc-link) {
+		display: inline-block;
+		color: rgb(var(--color-text-secondary));
+		text-decoration: none;
+		opacity: 0;
+		transition:
+			opacity 240ms ease,
+			color 150ms ease;
+	}
+
+	.gyoza-toc-list:hover :global(.gyoza-toc-link),
+	.gyoza-toc-list:focus-within :global(.gyoza-toc-link) {
+		opacity: 1;
+	}
+
+	.gyoza-toc-list :global(.gyoza-toc-item.is-active .gyoza-toc-link) {
+		opacity: 1;
+		font-weight: 600;
+		color: rgb(var(--color-text-primary));
+	}
+
+	.gyoza-toc-list :global(.gyoza-toc-link:hover) {
+		color: rgb(var(--color-accent));
+	}
+
+	.gyoza-toc-hr {
+		margin-block: 0.75rem;
+		max-width: 100px;
+		border: 0;
+		border-top: 1px solid rgb(var(--color-border-primary));
+	}
+
+	.gyoza-reading-progress {
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-secondary));
+		font-variant-numeric: tabular-nums;
+	}
+
+	.gyoza-action-aside {
+		margin-top: 1.5rem;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.875rem;
+	}
+
+	.gyoza-aside-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.875rem;
+		height: 1.875rem;
+		border: 0;
+		background: transparent;
+		color: rgb(var(--color-text-secondary));
+		cursor: pointer;
+		transition: color 150ms ease, transform 150ms ease;
+	}
+
+	.gyoza-aside-btn:hover {
+		color: rgb(var(--color-accent));
+		transform: translateX(2px);
+	}
+
+	.gyoza-aside-btn svg {
+		width: 1.2rem;
+		height: 1.2rem;
+	}
+
+	.gyoza-post-footer-slot {
+		display: flex;
+		flex-direction: column;
+		gap: 2rem;
+		max-width: var(--reading-max);
+	}
+
+	.gyoza-post-nav {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+		padding-top: 0.5rem;
+		border-top: 1px dashed rgb(var(--color-border-primary));
+	}
+
+	.post-nav-right {
+		display: flex;
+		justify-content: flex-end;
+		text-align: right;
+	}
+
+	.post-nav-link {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		color: rgb(var(--color-text-primary));
+		font-weight: 500;
+		text-decoration: none;
+		transition: color 150ms ease;
+	}
+
+	.post-nav-link:hover {
+		color: rgb(var(--color-accent));
+	}
+
+	.gyoza-comments-box {
+		margin-top: 0.5rem;
+		padding-top: 1.5rem;
+		border-top: 1px solid rgb(var(--color-border-primary));
+	}
+
+	.gyoza-comments-title {
+		margin-bottom: 1.25rem;
+		font-size: 1.375rem;
+		font-weight: 700;
 	}
 </style>

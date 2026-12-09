@@ -1,0 +1,400 @@
+---
+import type { MediaReference } from "../utils/site-identity";
+import Highlight from "./Highlight.astro";
+
+interface Props {
+	siteTitle: string;
+	siteTagline?: string;
+	siteLogo?: MediaReference | null;
+}
+
+const { siteTitle, siteTagline, siteLogo } = Astro.props;
+const monogram = [...siteTitle.trim()][0]?.toUpperCase() ?? "B";
+
+const socials = [
+	{
+		name: "10k.ren",
+		url: "https://10k.ren/",
+		color: "rgb(3, 150, 255)",
+		icon: "portal",
+	},
+	{
+		name: "GitHub",
+		url: "https://github.com/TenTh0usand",
+		color: "rgb(24, 23, 23)",
+		icon: "github",
+	},
+	{
+		name: "Steam",
+		url: "https://steamcommunity.com/id/tenth0usand/",
+		color: "rgb(23, 26, 33)",
+		icon: "steam",
+	},
+	{
+		name: "Email",
+		url: "mailto:mail@10k.ren",
+		color: "rgb(212, 70, 56)",
+		icon: "mail",
+	},
+	{
+		name: "RSS",
+		url: "/rss.xml",
+		color: "rgb(242, 101, 34)",
+		icon: "rss",
+	},
+];
+---
+
+<section class="gyoza-hero" aria-label="Introduction">
+	<div class="gyoza-hero__grid">
+		<div class="gyoza-hero__text" data-gyoza-reveal>
+			<h1 class="gyoza-hero__heading">
+				Hi there, I'm <Highlight class="font-bold">{siteTitle}</Highlight> 👋
+				{
+					siteTagline && (
+						<>
+							<br />
+							<span class="gyoza-hero__tagline">{siteTagline}</span>
+						</>
+					)
+				}
+			</h1>
+			<p class="gyoza-hero__sub">Clean · Expressive · Fast</p>
+
+			<ul class="gyoza-hero__socials">
+				{
+					socials.map((item, idx) => (
+						<li
+							class="gyoza-hero__social-item"
+							style={`animation-delay: ${idx * 80}ms;`}
+						>
+							<a
+								class="gyoza-hero__social-link"
+								href={item.url}
+								title={item.name}
+								aria-label={item.name}
+								target={item.url.startsWith("http") ? "_blank" : undefined}
+								rel={item.url.startsWith("http") ? "noopener noreferrer" : undefined}
+							>
+								<span
+									class="gyoza-hero__social-bg"
+									style={`background-color: ${item.color};`}
+									aria-hidden="true"
+								/>
+								{item.icon === "portal" && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<circle cx="12" cy="12" r="9" />
+										<path d="M3.6 9h16.8M3.6 15h16.8" />
+										<path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+									</svg>
+								)}
+								{item.icon === "github" && (
+									<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+										<path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z" />
+									</svg>
+								)}
+								{item.icon === "steam" && (
+									<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+										<path d="M11.98 2.25a9.75 9.75 0 0 0-9.55 7.85l5.17 2.13a2.77 2.77 0 0 1 1.56-.47l.13.01 2.3-3.34v-.04a3.69 3.69 0 1 1 3.68 3.68h-.08l-3.28 2.34.01.13a2.77 2.77 0 0 1-5.48.57l-3.71-1.53A9.75 9.75 0 1 0 11.98 2.25Z" />
+									</svg>
+								)}
+								{item.icon === "mail" && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<rect x="3" y="5" width="18" height="14" rx="2" />
+										<path d="m4 7 8 6 8-6" />
+									</svg>
+								)}
+								{item.icon === "rss" && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+										<path d="M4 11a9 9 0 0 1 9 9" />
+										<path d="M4 4a16 16 0 0 1 16 16" />
+										<circle cx="5" cy="19" r="1.2" fill="currentColor" />
+									</svg>
+								)}
+							</a>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+
+		<div class="gyoza-hero__avatar-wrap" data-gyoza-reveal>
+			<div class="gyoza-hero__avatar-ring">
+				{
+					siteLogo ? (
+						<img
+							class="gyoza-hero__avatar-img"
+							src={siteLogo.url}
+							alt={siteLogo.alt || siteTitle}
+							loading="eager"
+						/>
+					) : (
+						<div class="gyoza-hero__monogram" aria-hidden="true">
+							<span>{monogram}</span>
+						</div>
+					)
+				}
+			</div>
+		</div>
+
+		<div class="gyoza-hero__bottom">
+			<p class="gyoza-hero__yiyan">
+				当第一颗卫星飞向大气层外，我们便以为自己终有一日会征服宇宙。
+			</p>
+			<button
+				id="hero-scroll-down"
+				type="button"
+				class="gyoza-hero__down"
+				aria-label="Scroll to latest posts"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="m6 9 6 6 6-6" />
+				</svg>
+			</button>
+		</div>
+	</div>
+</section>
+
+<style>
+	.gyoza-hero {
+		position: relative;
+		padding-bottom: 1.5rem;
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-hero {
+			margin-top: -64px;
+			height: 100dvh;
+			min-height: 680px;
+			padding-bottom: 0;
+		}
+	}
+
+	.gyoza-hero__grid {
+		position: relative;
+		max-width: 1300px;
+		height: 100%;
+		margin-inline: auto;
+		padding-inline: 1rem;
+		display: grid;
+		align-items: center;
+		justify-items: center;
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-hero__grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			padding-inline: 2rem;
+		}
+	}
+
+	.gyoza-hero__text {
+		margin-top: 4.5rem;
+		max-width: 590px;
+		text-align: center;
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-hero__text {
+			margin-top: 0;
+			text-align: left;
+		}
+	}
+
+	.gyoza-hero__heading {
+		font-size: clamp(1.625rem, 1.35rem + 1vw, 1.95rem);
+		font-weight: 500;
+		line-height: 1.45;
+		text-wrap: balance;
+		color: rgb(var(--color-text-primary));
+	}
+
+	.gyoza-hero__tagline {
+		display: inline-block;
+		margin-top: 0.25rem;
+		font-weight: 400;
+	}
+
+	.gyoza-hero__sub {
+		margin-top: 0.75rem;
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-secondary));
+	}
+
+	.gyoza-hero__socials {
+		list-style: none;
+		margin-top: 3rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 1rem;
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-hero__socials {
+			margin-top: 3.5rem;
+			justify-content: flex-start;
+		}
+	}
+
+	.gyoza-hero__social-item {
+		animation: gyozaSocialIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	.gyoza-hero__social-link {
+		position: relative;
+		width: 2.25rem;
+		height: 2.25rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #ffffff;
+		text-decoration: none;
+	}
+
+	.gyoza-hero__social-bg {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		border-radius: 9999px;
+		transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.gyoza-hero__social-link:hover .gyoza-hero__social-bg {
+		transform: scale(1.1);
+	}
+
+	.gyoza-hero__social-link svg {
+		position: relative;
+		z-index: 1;
+		width: 1.125rem;
+		height: 1.125rem;
+	}
+
+	.gyoza-hero__avatar-wrap {
+		margin-top: 3rem;
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-hero__avatar-wrap {
+			margin-top: 0;
+		}
+	}
+
+	.gyoza-hero__avatar-ring {
+		width: 200px;
+		height: 200px;
+		border-radius: 9999px;
+		overflow: hidden;
+		border: 1px solid rgb(var(--color-border-primary));
+		background-color: rgb(var(--color-bg-secondary));
+		box-shadow: 0 20px 50px -24px rgb(var(--color-accent) / 0.3);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.gyoza-hero__avatar-ring:hover {
+		transform: translateY(-4px) rotate(1.5deg);
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-hero__avatar-ring {
+			width: 290px;
+			height: 290px;
+		}
+	}
+
+	.gyoza-hero__avatar-img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.gyoza-hero__monogram {
+		width: 100%;
+		height: 100%;
+		display: grid;
+		place-items: center;
+		background: radial-gradient(
+			circle at 30% 25%,
+			rgb(var(--color-accent) / 0.25),
+			rgb(var(--color-bg-secondary)) 72%
+		);
+		font-family: var(--font-atkinson), var(--font-body);
+		font-size: clamp(4.5rem, 7vw, 6.5rem);
+		font-weight: 700;
+		color: rgb(var(--color-accent));
+		user-select: none;
+	}
+
+	.gyoza-hero__bottom {
+		margin-top: 2.5rem;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 1.25rem;
+	}
+
+	@media (min-width: 1024px) {
+		.gyoza-hero__bottom {
+			position: absolute;
+			inset-inline: 0;
+			bottom: 1.5rem;
+			margin-top: 0;
+		}
+	}
+
+	.gyoza-hero__yiyan {
+		font-size: 0.75rem;
+		text-align: center;
+		color: rgb(var(--color-text-secondary));
+		text-wrap: balance;
+		padding-inline: 1rem;
+	}
+
+	.gyoza-hero__down {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		border: 0;
+		background: transparent;
+		color: rgb(var(--color-text-secondary));
+		cursor: pointer;
+		animation: gyozaBounce 1.8s infinite ease-in-out;
+	}
+
+	.gyoza-hero__down:hover {
+		color: rgb(var(--color-accent));
+	}
+
+	.gyoza-hero__down svg {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+
+	@keyframes gyozaSocialIn {
+		from {
+			opacity: 0;
+			transform: translateY(24px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@keyframes gyozaBounce {
+		0%,
+		100% {
+			transform: translateY(0);
+		}
+		50% {
+			transform: translateY(6px);
+		}
+	}
+</style>

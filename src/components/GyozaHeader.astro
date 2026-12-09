@@ -1,0 +1,674 @@
+---
+import type { MediaReference } from "../utils/site-identity";
+
+export interface HeaderNavItem {
+	label: string;
+	url: string;
+	target?: string | null;
+}
+
+interface Props {
+	siteTitle: string;
+	siteLogo?: MediaReference | null;
+	menuItems: HeaderNavItem[];
+	currentPath: string;
+	isLoggedIn?: boolean;
+	headerMeta?: {
+		title: string;
+		description?: string | null;
+		slug?: string | null;
+	} | null;
+}
+
+const {
+	siteTitle,
+	siteLogo,
+	menuItems,
+	currentPath,
+	isLoggedIn = false,
+	headerMeta = null,
+} = Astro.props;
+
+const monogram = [...siteTitle.trim()][0]?.toUpperCase() ?? "B";
+
+// Preserve all EmDash Admin `primary` menu items (including Moments/custom links)
+// while adding Gyoza core Archives & Tags links if not already defined.
+const extraLinks: HeaderNavItem[] = [
+	{ label: "归档", url: "/archives" },
+	{ label: "标签", url: "/tags" },
+];
+const seenUrls = new Set(
+	menuItems.map((m) => m.url.replace(/\/$/, "") || "/"),
+);
+const mergedNav: HeaderNavItem[] = [
+	...menuItems,
+	...extraLinks.filter((e) => !seenUrls.has(e.url)),
+];
+
+function isNavActive(url: string): boolean {
+	if (!url.startsWith("/")) return false;
+	const clean = url.replace(/\/$/, "") || "/";
+	if (clean === "/") return currentPath === "/";
+	return currentPath === clean || currentPath.startsWith(`${clean}/`);
+}
+---
+
+<header id="navbar" class="gyoza-header" transition:persist="navbar">
+	<div id="gyoza-header-blur" class="gyoza-header__blur" aria-hidden="true"></div>
+
+	<div class="gyoza-header__inner">
+		<!-- Left: Desktop Logo / Mobile Drawer Button -->
+		<div class="gyoza-header__side">
+			<button
+				id="gyoza-drawer-trigger"
+				type="button"
+				class="gyoza-icon-circle gyoza-mobile-only"
+				aria-label="Open navigation menu"
+				aria-expanded="false"
+				aria-controls="gyoza-drawer-panel"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M4 6h16M4 12h16M4 18h16" />
+				</svg>
+			</button>
+
+			<a href="/" class="gyoza-logo gyoza-desktop-only" title="Nav to home">
+				{
+					siteLogo ? (
+						<img src={siteLogo.url} alt={siteLogo.alt || siteTitle} />
+					) : (
+						<span class="gyoza-logo__text">{monogram}</span>
+					)
+				}
+			</a>
+		</div>
+
+		<!-- Center: Desktop Floating Glass Pill Nav + Mobile Logo + Scroll HeaderMeta -->
+		<div class="gyoza-header__center">
+			<a id="gyoza-mobile-logo" href="/" class="gyoza-logo gyoza-mobile-only" title="Nav to home">
+				{
+					siteLogo ? (
+						<img src={siteLogo.url} alt={siteLogo.alt || siteTitle} />
+					) : (
+						<span class="gyoza-logo__text">{monogram}</span>
+					)
+				}
+			</a>
+
+			<nav id="gyoza-pill-nav" class="gyoza-pill-nav gyoza-desktop-only" aria-label="Main">
+				<span class="gyoza-pill-nav__spotlight" aria-hidden="true"></span>
+				<ul class="gyoza-pill-nav__list">
+					{
+						mergedNav.map((item) => {
+							const active = isNavActive(item.url);
+							return (
+								<li>
+									<a
+										href={item.url}
+										target={item.target}
+										rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+										aria-current={active ? "page" : undefined}
+										class:list={["gyoza-nav-link", { "is-active": active }]}
+									>
+										<span>{item.label}</span>
+										{active && <span class="gyoza-nav-link__underline" aria-hidden="true" />}
+									</a>
+								</li>
+							);
+						})
+					}
+				</ul>
+			</nav>
+
+			<div
+				id="gyoza-header-meta"
+				class="gyoza-header-meta"
+				data-has-meta={headerMeta ? "true" : "false"}
+			>
+				{
+					headerMeta && (
+						<>
+							<div class="gyoza-header-meta__left">
+								{headerMeta.description && (
+									<div class="gyoza-header-meta__desc">{headerMeta.description}</div>
+								)}
+								<h2 class="gyoza-header-meta__title">{headerMeta.title}</h2>
+							</div>
+							<div class="gyoza-header-meta__right gyoza-desktop-only">
+								{headerMeta.slug && (
+									<div class="gyoza-header-meta__slug">{headerMeta.slug}</div>
+								)}
+								<div class="gyoza-header-meta__site">{siteTitle}</div>
+							</div>
+						</>
+					)
+				}
+			</div>
+		</div>
+
+		<!-- Right: Search (⌘K), Motion Toggle, Theme Quick Switch, Admin Link -->
+		<div class="gyoza-header__actions">
+			<button
+				id="gyoza-search-trigger"
+				type="button"
+				class="gyoza-icon-circle"
+				aria-label="Search posts (Cmd+K)"
+				title="Search (⌘K)"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<circle cx="11" cy="11" r="7" />
+					<path d="m20 20-3.5-3.5" />
+				</svg>
+			</button>
+
+			<button
+				id="motion-toggle-btn"
+				type="button"
+				class="gyoza-icon-circle gyoza-desktop-only"
+				data-motion-toggle
+				aria-label="Toggle reduced motion"
+				aria-pressed="false"
+				title="Reduce motion"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M5 12h14" />
+					<path d="m12 5 7 7-7 7" />
+				</svg>
+			</button>
+
+			<button
+				id="gyoza-theme-cycle"
+				type="button"
+				class="gyoza-icon-circle gyoza-desktop-only"
+				aria-label="Toggle color theme"
+				title="Switch light/dark theme"
+			>
+				<svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<circle cx="12" cy="12" r="4" />
+					<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+				</svg>
+				<svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
+				</svg>
+			</button>
+
+			{
+				isLoggedIn && (
+					<a href="/_emdash/admin" class="gyoza-admin-pill">
+						Admin
+					</a>
+				)
+			}
+		</div>
+	</div>
+</header>
+
+<!-- Accessible Floating Pill Menu (appears on upward scroll in long articles) -->
+<div id="gyoza-accessible-menu" class="gyoza-accessible-wrap gyoza-desktop-only">
+	<nav class="gyoza-pill-nav is-floating" aria-label="Quick navigation">
+		<span class="gyoza-pill-nav__spotlight" aria-hidden="true"></span>
+		<ul class="gyoza-pill-nav__list">
+			{
+				mergedNav.map((item) => {
+					const active = isNavActive(item.url);
+					return (
+						<li>
+							<a
+								href={item.url}
+								target={item.target}
+								rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+								class:list={["gyoza-nav-link", { "is-active": active }]}
+							>
+								<span>{item.label}</span>
+								{active && <span class="gyoza-nav-link__underline" aria-hidden="true" />}
+							</a>
+						</li>
+					);
+				})
+			}
+		</ul>
+	</nav>
+</div>
+
+<!-- Mobile Drawer -->
+<div id="gyoza-drawer-overlay" class="gyoza-drawer-overlay" aria-hidden="true"></div>
+<nav
+	id="gyoza-drawer-panel"
+	class="gyoza-drawer-panel"
+	aria-label="Mobile navigation"
+	aria-hidden="true"
+>
+	<ul class="gyoza-drawer-panel__list">
+		{
+			mergedNav.map((item) => {
+				const active = isNavActive(item.url);
+				return (
+					<li>
+						<a
+							href={item.url}
+							target={item.target}
+							rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+							class:list={["gyoza-drawer-link", { "is-active": active }]}
+						>
+							{item.label}
+						</a>
+					</li>
+				);
+			})
+		}
+		<li>
+			<a href="/search" class="gyoza-drawer-link">搜索</a>
+		</li>
+		{
+			isLoggedIn && (
+				<li>
+					<a href="/_emdash/admin" class="gyoza-drawer-link">Admin</a>
+				</li>
+			)
+		}
+	</ul>
+</nav>
+
+<style>
+	.gyoza-header {
+		position: fixed;
+		top: 0;
+		inset-inline: 0;
+		height: var(--header-height);
+		z-index: 40;
+	}
+
+	.gyoza-header__blur {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		border-bottom: 1px solid rgb(var(--color-border-primary));
+		background-color: rgb(var(--color-bg-primary) / 0.78);
+		backdrop-filter: saturate(150%) blur(16px);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 150ms linear;
+	}
+
+	.gyoza-header__inner {
+		position: relative;
+		z-index: 1;
+		max-width: var(--container-max);
+		height: 100%;
+		margin-inline: auto;
+		padding-inline: 0.75rem;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.75rem;
+	}
+
+	@media (min-width: 768px) {
+		.gyoza-header__inner {
+			padding-inline: 1.25rem;
+		}
+	}
+
+	.gyoza-header__side,
+	.gyoza-header__actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	.gyoza-header__center {
+		position: relative;
+		height: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+	}
+
+	.gyoza-logo {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 0.875rem;
+		overflow: hidden;
+		background-color: rgb(var(--color-accent) / 0.14);
+		color: rgb(var(--color-accent));
+		font-weight: 700;
+		font-size: 1.125rem;
+		line-height: 1;
+		text-decoration: none;
+		user-select: none;
+		transition:
+			transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+			opacity 180ms ease;
+	}
+
+	.gyoza-logo.is-hidden-by-meta {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.gyoza-logo__text {
+		display: block;
+		line-height: 1;
+	}
+
+	.gyoza-logo:hover {
+		transform: scale(1.05);
+	}
+
+	.gyoza-logo img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.gyoza-icon-circle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		border-radius: 9999px;
+		border: 1px solid rgb(var(--color-border-primary));
+		background-color: rgb(var(--color-bg-primary) / 0.65);
+		color: rgb(var(--color-text-primary));
+		backdrop-filter: blur(8px);
+		cursor: pointer;
+		transition:
+			color 160ms ease,
+			border-color 160ms ease,
+			transform 160ms ease;
+	}
+
+	.gyoza-icon-circle:hover {
+		color: rgb(var(--color-accent));
+		border-color: rgb(var(--color-accent) / 0.5);
+	}
+
+	.gyoza-icon-circle.is-active {
+		color: rgb(var(--color-accent));
+		background-color: rgb(var(--color-accent) / 0.14);
+	}
+
+	.gyoza-icon-circle svg {
+		width: 1.1rem;
+		height: 1.1rem;
+	}
+
+	#gyoza-theme-cycle .icon-moon {
+		display: none;
+	}
+
+	:global(:root[data-theme="dark"]) #gyoza-theme-cycle .icon-sun,
+	:global(:root.dark) #gyoza-theme-cycle .icon-sun {
+		display: none;
+	}
+
+	:global(:root[data-theme="dark"]) #gyoza-theme-cycle .icon-moon,
+	:global(:root.dark) #gyoza-theme-cycle .icon-moon {
+		display: block;
+	}
+
+	.gyoza-pill-nav {
+		position: relative;
+		border-radius: 9999px;
+		padding-inline: 0.75rem;
+		pointer-events: auto;
+		transition:
+			background-color 220ms ease,
+			box-shadow 220ms ease,
+			opacity 200ms ease,
+			transform 200ms ease;
+	}
+
+	.gyoza-pill-nav.is-floating {
+		background: linear-gradient(
+			180deg,
+			rgb(var(--color-bg-secondary) / 0.7),
+			rgb(var(--color-bg-primary) / 0.92)
+		);
+		box-shadow:
+			0 8px 20px -8px rgb(0 0 0 / 0.12),
+			0 0 0 1px rgb(var(--color-border-primary) / 0.85);
+		backdrop-filter: blur(12px);
+	}
+
+	.gyoza-pill-nav.is-hidden-by-meta {
+		opacity: 0;
+		transform: translateY(-10px);
+		pointer-events: none;
+	}
+
+	.gyoza-pill-nav__spotlight {
+		position: absolute;
+		inset: -1px;
+		border-radius: 9999px;
+		opacity: 0;
+		pointer-events: none;
+		background: radial-gradient(
+			var(--mr, 120px) circle at var(--mx, 50%) var(--my, 50%),
+			rgb(var(--color-accent) / 0.15) 0%,
+			transparent 65%
+		);
+		transition: opacity 320ms ease;
+	}
+
+	.gyoza-pill-nav:hover .gyoza-pill-nav__spotlight {
+		opacity: 1;
+	}
+
+	.gyoza-pill-nav__list {
+		position: relative;
+		z-index: 1;
+		list-style: none;
+		display: flex;
+		align-items: center;
+		font-size: 0.875rem;
+	}
+
+	.gyoza-nav-link {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		padding: 0.45rem 0.95rem;
+		color: rgb(var(--color-text-primary));
+		text-decoration: none;
+		white-space: nowrap;
+		transition: color 160ms ease;
+	}
+
+	.gyoza-nav-link:hover,
+	.gyoza-nav-link.is-active {
+		color: rgb(var(--color-accent));
+	}
+
+	.gyoza-nav-link__underline {
+		position: absolute;
+		inset-inline: 0.4rem;
+		bottom: 0;
+		height: 1.5px;
+		background: linear-gradient(
+			90deg,
+			transparent,
+			rgb(var(--color-accent) / 0.75),
+			transparent
+		);
+	}
+
+	.gyoza-header-meta {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-inline: 0.75rem;
+		opacity: 0;
+		transform: translateY(14px);
+		pointer-events: none;
+		transition:
+			opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.gyoza-header-meta.is-visible {
+		opacity: 1;
+		transform: translateY(0);
+		pointer-events: auto;
+	}
+
+	.gyoza-header-meta__left {
+		min-width: 0;
+		flex: 1 1 auto;
+	}
+
+	.gyoza-header-meta__desc,
+	.gyoza-header-meta__slug {
+		font-size: 0.75rem;
+		color: rgb(var(--color-text-secondary));
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.gyoza-header-meta__title {
+		font-size: 1rem;
+		font-weight: 600;
+		color: rgb(var(--color-text-primary));
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.gyoza-header-meta__right {
+		min-width: 0;
+		text-align: right;
+	}
+
+	.gyoza-header-meta__site {
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: rgb(var(--color-text-primary));
+	}
+
+	.gyoza-admin-pill {
+		display: inline-flex;
+		align-items: center;
+		height: 2rem;
+		padding-inline: 0.75rem;
+		border-radius: 9999px;
+		background-color: rgb(var(--color-accent) / 0.14);
+		color: rgb(var(--color-accent));
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.gyoza-accessible-wrap {
+		position: fixed;
+		top: 3.35rem;
+		inset-inline: 0;
+		z-index: 38;
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+		opacity: 0;
+		transform: translateY(-16px);
+		transition:
+			opacity 200ms ease,
+			transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.gyoza-accessible-wrap.is-visible {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	.gyoza-accessible-wrap.is-visible .gyoza-pill-nav {
+		pointer-events: auto;
+	}
+
+	/* Mobile Drawer */
+	.gyoza-drawer-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 190;
+		background: rgb(0 0 0 / 0.38);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 200ms ease;
+	}
+
+	.gyoza-drawer-overlay.is-open {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	.gyoza-drawer-panel {
+		position: fixed;
+		left: 0;
+		inset-block: 0;
+		z-index: 195;
+		width: min(260px, 80vw);
+		padding: 1.5rem;
+		border-radius: 0 0.75rem 0.75rem 0;
+		background-color: rgb(var(--color-bg-primary));
+		border-right: 1px solid rgb(var(--color-border-primary));
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		transform: translateX(-100%);
+		transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.gyoza-drawer-panel.is-open {
+		transform: translateX(0);
+	}
+
+	.gyoza-drawer-panel__list {
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.gyoza-drawer-link {
+		display: inline-flex;
+		padding: 0.5rem 0.75rem;
+		border-radius: 0.5rem;
+		font-size: 1rem;
+		color: rgb(var(--color-text-primary));
+		text-decoration: none;
+	}
+
+	.gyoza-drawer-link.is-active,
+	.gyoza-drawer-link:hover {
+		color: rgb(var(--color-accent));
+		background-color: rgb(var(--color-accent) / 0.1);
+	}
+
+	.gyoza-mobile-only {
+		display: inline-flex;
+	}
+
+	.gyoza-desktop-only {
+		display: none !important;
+	}
+
+	@media (min-width: 768px) {
+		.gyoza-mobile-only {
+			display: none !important;
+		}
+
+		.gyoza-desktop-only {
+			display: inline-flex !important;
+		}
+
+		.gyoza-header-meta__right.gyoza-desktop-only {
+			display: block !important;
+		}
+	}
+</style>

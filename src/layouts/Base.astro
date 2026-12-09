@@ -1,25 +1,23 @@
 ---
-import { getMenuWithCacheHint, getSiteSettingsWithCacheHint } from "emdash";
 import {
-	WidgetArea,
-	EmDashHead,
-	EmDashBodyStart,
-	EmDashBodyEnd,
-} from "emdash/ui";
+	getEmDashCollection,
+	getMenuWithCacheHint,
+	getSiteSettingsWithCacheHint,
+} from "emdash";
+import { EmDashHead, EmDashBodyStart, EmDashBodyEnd } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
 import LiveSearch from "emdash/ui/search";
 import { Font } from "astro:assets";
 import { ClientRouter } from "astro:transitions";
-import LeftSidebar from "../components/LeftSidebar.astro";
-import RightSidebar from "../components/RightSidebar.astro";
-import FloatingControls from "../components/FloatingControls.astro";
-import MobileDrawer from "../components/MobileDrawer.astro";
+import GyozaHeader from "../components/GyozaHeader.astro";
+import GyozaFooter from "../components/GyozaFooter.astro";
 import { getSiteLocale } from "../utils/locale";
+import { extractText } from "../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
-import "../styles/tokens.css";
-import "../styles/theme.css";
-import "../styles/toc.css";
-import "../styles/motion.css";
+import "../styles/gyoza-tokens.css";
+import "../styles/gyoza-global.css";
+import "../styles/gyoza-markdown.css";
+import "../styles/gyoza-signature.css";
 
 interface Props {
 	title: string;
@@ -32,12 +30,15 @@ interface Props {
 	publishedTime?: string | null;
 	modifiedTime?: string | null;
 	author?: string | null;
-	/** Pass content reference for plugin page contributions on content pages */
 	content?: { collection: string; id: string; slug?: string | null };
-	/** Post detail enhancements (Floating TOC, Reading progress, Comments FAB) */
+	showHeadGradient?: boolean;
 	isPostPage?: boolean;
 	hasHeadings?: boolean;
-	hasComments?: boolean;
+	headerMeta?: {
+		title: string;
+		description?: string | null;
+		slug?: string | null;
+	} | null;
 }
 
 const {
@@ -52,21 +53,25 @@ const {
 	modifiedTime,
 	author,
 	content,
+	showHeadGradient = false,
 	isPostPage = false,
 	hasHeadings = false,
-	hasComments = false,
+	headerMeta = null,
 } = Astro.props;
 
-const [settingsResult, menuResult] = await Promise.all([
+const [settingsResult, menuResult, allPostsResult] = await Promise.all([
 	getSiteSettingsWithCacheHint(),
 	getMenuWithCacheHint("primary"),
+	getEmDashCollection("posts", { limit: 100 }),
 ]);
+
 if (Astro.cache?.enabled) {
 	Astro.cache.set(settingsResult.cacheHint);
 	Astro.cache.set(menuResult.cacheHint);
+	Astro.cache.set(allPostsResult.cacheHint);
 }
 
-const { siteTitle, siteTagline, siteLogo } = resolveBlogSiteIdentity(
+const { siteTitle, siteLogo } = resolveBlogSiteIdentity(
 	settingsResult.data,
 );
 const titleIncludesSiteName =
@@ -75,8 +80,15 @@ const titleIncludesSiteName =
 	title.endsWith(` — ${siteTitle}`);
 const fullTitle = titleIncludesSiteName ? title : `${title} — ${siteTitle}`;
 
-const menu = menuResult.data;
-const menuItems = menu?.items ?? [];
+const menuItems = (menuResult.data?.items ?? []).map((item) => ({
+	label: item.label,
+	url: item.url,
+	target: item.target,
+}));
+
+const totalWordCount = allPostsResult.entries.reduce((sum, entry) => {
+	return sum + extractText(entry.data.content).replace(/\s+/g, "").length;
+}, 0);
 
 const pageCtx = createPublicPageContext({
 	Astro,
@@ -93,28 +105,11 @@ const pageCtx = createPublicPageContext({
 	siteName: siteTitle,
 });
 
-const isLoggedIn = !!Astro.locals.user;
-
+const isLoggedIn = Boolean(Astro.locals.user);
 const TRAILING_SLASH = /\/$/;
 const currentPath = Astro.url.pathname.replace(TRAILING_SLASH, "") || "/";
-
-function navCurrent(url: string): "page" | "true" | undefined {
-	let target: URL;
-	try {
-		target = new URL(url, Astro.url);
-	} catch {
-		return undefined;
-	}
-	if (target.origin !== Astro.url.origin || target.hash) return undefined;
-	if (target.search && target.search !== Astro.url.search) return undefined;
-	const path = target.pathname.replace(TRAILING_SLASH, "") || "/";
-	if (path === currentPath) return "page";
-	if (path !== "/" && currentPath.startsWith(`${path}/`)) return "true";
-	return undefined;
-}
-
-const lang = getSiteLocale() ?? "en";
-const year = new Date().getFullYear();
+const lang = getSiteLocale() ?? "zh-CN";
+const currentUrl = Astro.url.href;
 ---
 
 <!doctype html>
@@ -123,6 +118,7 @@ const year = new Date().getFullYear();
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<Font cssVariable="--font-body" preload />
+		<Font cssVariable="--font-atkinson" />
 		<Font cssVariable="--font-mono" />
 		<title>{fullTitle}</title>
 		<EmDashHead page={pageCtx} />
@@ -134,1257 +130,532 @@ const year = new Date().getFullYear();
 			href="/rss.xml"
 		/>
 		<script is:inline>
-			// Restore theme, motion-ready, and motion-reduced before first paint
 			(function () {
 				var root = document.documentElement;
-				root.classList.add("motion-ready");
-				var row = document.cookie.split("; ").find(function (item) {
-					return item.startsWith("theme=");
-				});
-				var theme = row ? row.slice(6) : null;
-				if (theme === "dark" || theme === "light") {
-					root.classList.add(theme);
-				}
+				var choice = "system";
 				try {
-					if (localStorage.getItem("mc-motion") === "reduced") {
-						root.classList.add("motion-reduced");
-					}
+					var ls = localStorage.getItem("gyoza-theme");
+					if (ls === "light" || ls === "dark" || ls === "system") choice = ls;
 				} catch (e) {}
-				if (document.cookie.indexOf("motion-reduced=1") !== -1) {
-					root.classList.add("motion-reduced");
+				if (choice === "system") {
+					var cookieRow = document.cookie.split("; ").find(function (r) {
+						return r.indexOf("theme=") === 0;
+					});
+					var cv = cookieRow ? cookieRow.slice(6) : "";
+					if (cv === "light" || cv === "dark") choice = cv;
 				}
+				var isDark =
+					choice === "dark" ||
+					(choice === "system" &&
+						window.matchMedia &&
+						window.matchMedia("(prefers-color-scheme: dark)").matches);
+				root.dataset.theme = isDark ? "dark" : "light";
+				root.classList.remove("light", "dark");
+				root.classList.add(isDark ? "dark" : "light");
+
+				var reduced = false;
+				try {
+					if (localStorage.getItem("mc-motion") === "reduced") reduced = true;
+				} catch (e) {}
+				if (document.cookie.indexOf("motion-reduced=1") !== -1) reduced = true;
+				if (reduced) root.classList.add("motion-reduced");
+
+				// Gyoza AccentColorInjector (sync first paint, zero FOUC)
+				var pairs = [
+					["245 85 85", "252 207 49"],
+					["3 150 255", "171 220 255"],
+					["251 114 135", "153 216 207"],
+					["240 114 182", "255 248 134"],
+					["159 68 211", "226 176 255"],
+					["255 102 102", "161 204 209"],
+					["246 65 108", "131 139 198"],
+					["50 204 188", "144 247 236"],
+					["51 166 184", "121 241 164"]
+				];
+				var pick = pairs[Math.floor(Math.random() * pairs.length)] || pairs[1];
+				function mix(base, fg, t) {
+					var a = base.split(" ").map(Number);
+					var b = fg.split(" ").map(Number);
+					return [
+						Math.round(a[0] * (1 - t) + b[0] * t),
+						Math.round(a[1] * (1 - t) + b[1] * t),
+						Math.round(a[2] * (1 - t) + b[2] * t)
+					].join(" ");
+				}
+				var st = document.getElementById("gyoza-accent-vars");
+				if (!st) {
+					st = document.createElement("style");
+					st.id = "gyoza-accent-vars";
+					document.head.appendChild(st);
+				}
+				st.textContent =
+					":root{--color-accent:" + pick[0] + ";--color-bg-root:" + mix("250 250 250", pick[0], 0.05) + ";}" +
+					":root[data-theme='dark'],:root.dark{--color-accent:" + pick[1] + ";--color-bg-root:" + mix("0 2 18", pick[1], 0.12) + ";}";
 			})();
 		</script>
 	</head>
 	<body>
 		<EmDashBodyStart page={pageCtx} />
 		<div id="route-progress" aria-hidden="true"></div>
-		{isPostPage && <div id="reading-progress" aria-hidden="true"></div>}
+		<a href="#main-content" class="skip-link">Skip to content</a>
 
-		<a href="#main-content-column" class="skip-link">Skip to content</a>
+		<GyozaHeader
+			siteTitle={siteTitle}
+			siteLogo={siteLogo}
+			menuItems={menuItems}
+			currentPath={currentPath}
+			isLoggedIn={isLoggedIn}
+			headerMeta={headerMeta}
+		/>
 
-		<header
-			id="navbar"
-			class="top-app-bar"
-			transition:persist="navbar"
-			transition:name="site-navbar"
+		<main id="main-content" class="gyoza-main min-h-main" tabindex="-1">
+			{showHeadGradient && <div class="gyoza-head-gradient" aria-hidden="true"></div>}
+			<div class="gyoza-page-stage">
+				<slot />
+			</div>
+		</main>
+
+		<GyozaFooter
+			siteTitle={siteTitle}
+			totalWordCount={totalWordCount}
+		/>
+
+		<!-- Floating Controls: Mobile TOC (on post pages) + BackToTop Rocket FAB -->
+		<div class="gyoza-fab-stack" aria-label="Floating controls">
+			{
+				isPostPage && hasHeadings && (
+					<div class="gyoza-mobile-toc-slot">
+						<div
+							id="gyoza-mobile-toc-panel"
+							class="gyoza-mobile-toc-panel"
+							role="dialog"
+							aria-label="文章目录"
+							aria-hidden="true"
+						>
+							<div class="gyoza-mobile-toc-panel__head">
+								<span>目录</span>
+								<button
+									id="gyoza-mobile-toc-close"
+									type="button"
+									aria-label="关闭目录"
+								>
+									×
+								</button>
+							</div>
+							<ul id="gyoza-mobile-toc-list" class="gyoza-mobile-toc-list"></ul>
+						</div>
+						<button
+							id="gyoza-mobile-toc-btn"
+							type="button"
+							class="gyoza-fab-btn"
+							aria-label="打开文章目录"
+							aria-expanded="false"
+							aria-controls="gyoza-mobile-toc-panel"
+							title="文章目录"
+						>
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+							</svg>
+						</button>
+					</div>
+				)
+			}
+
+			<button
+				id="gyoza-back-to-top"
+				type="button"
+				class="gyoza-fab-btn gyoza-fab-top"
+				aria-label="Back to top"
+				title="回到顶部"
+			>
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09Z" />
+					<path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2Z" />
+					<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" />
+					<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
+				</svg>
+			</button>
+		</div>
+
+		<!-- Gyoza Search Modal (powered by EmDash FTS LiveSearch) -->
+		<div
+			id="gyoza-search-modal"
+			class="gyoza-modal-backdrop"
+			data-search-modal
+			role="dialog"
+			aria-modal="true"
+			aria-label="Search posts"
+			aria-hidden="true"
 		>
-			<div class="top-app-bar__inner">
-				<button
-					id="nav-drawer-switch"
-					type="button"
-					class="icon-btn top-app-bar__menu-btn m3-state-layer"
-					aria-label="Open navigation menu"
-					aria-expanded="false"
-					aria-controls="site-nav-drawer"
-				>
-					<svg
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-					>
-						<path d="M4 6h16M4 12h16M4 18h16" />
-					</svg>
-				</button>
-
-				<a href="/" class="brand">
-					{
-						siteLogo ? (
-							<img
-								src={siteLogo.url}
-								alt={siteLogo.alt || siteTitle}
-								class="brand__logo"
-							/>
-						) : (
-							<>
-								<span class="brand__pill" aria-hidden="true"></span>
-								<span class="brand__name">{siteTitle}</span>
-							</>
-						)
-					}
-				</a>
-
-				{
-					menuItems.length > 0 && (
-						<nav class="top-app-bar__nav" aria-label="Main">
-							<span
-								id="navbar-active-indicator"
-								class="top-app-bar__indicator"
-								aria-hidden="true"
-							></span>
-							<ul>
-								{menuItems.map((item) => {
-									const current = navCurrent(item.url);
-									return (
-										<li>
-											<a
-												href={item.url}
-												target={item.target}
-												rel={
-													item.target === "_blank"
-														? "noopener noreferrer"
-														: undefined
-												}
-												data-nav-link
-												aria-current={current}
-												class:list={[
-													"top-app-bar__nav-link m3-state-layer",
-													{ "top-app-bar__nav-link--active": Boolean(current) },
-												]}
-											>
-												{item.label}
-											</a>
-										</li>
-									);
-								})}
-							</ul>
-						</nav>
-					)
-				}
-
-				<div class="top-app-bar__actions">
-					<div class="site-search" role="search" aria-label="Site">
-						<svg
-							class="site-search__icon"
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<circle cx="11" cy="11" r="7"></circle>
-							<path d="m20 20-3.5-3.5"></path>
-						</svg>
-						<LiveSearch
-							placeholder="Search"
-							class="site-search__field"
-							inputClass="site-search-input"
-							resultsClass="site-search-results"
-							resultClass="site-search-result"
-							collections={["posts", "pages"]}
-						/>
-						<kbd class="site-search__kbd" aria-hidden="true">
-							<span dir="ltr">⌘K</span>
-						</kbd>
-					</div>
-
-					<a
-						href="/search"
-						class="icon-btn site-search-link m3-state-layer"
-						aria-label="Search"
-						title="Search"
-					>
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<circle cx="11" cy="11" r="7"></circle>
-							<path d="m20 20-3.5-3.5"></path>
-						</svg>
-					</a>
-
-					<button
-						id="motion-toggle-btn"
-						type="button"
-						class="icon-btn top-app-bar__motion-btn m3-state-layer"
-						data-motion-toggle
-						aria-label="Toggle reduced motion"
-						aria-pressed="false"
-						title="Reduce motion"
-					>
-						<svg
-							viewBox="0 0 24 24"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.8"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="M5 12h14" />
-							<path d="m12 5 7 7-7 7" />
-						</svg>
-					</button>
-
-					<div class="theme-switcher top-app-bar__theme" role="group" aria-label="Color theme">
-						<button type="button" class="theme-btn" data-theme="light" aria-label="Light">
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.8"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<circle cx="12" cy="12" r="4"></circle>
-								<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-							</svg>
-						</button>
-						<button type="button" class="theme-btn" data-theme="dark" aria-label="Dark">
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.8"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
-							</svg>
-						</button>
-						<button type="button" class="theme-btn" data-theme="system" aria-label="System">
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.8"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<rect x="2" y="3" width="20" height="14" rx="2"></rect>
-								<path d="M8 21h8M12 17v4" />
-							</svg>
-						</button>
-					</div>
-
-					{
-						isLoggedIn && (
-							<a href="/_emdash/admin" class="btn btn--tonal btn--sm nav-admin">
-								Admin
-							</a>
-						)
-					}
+			<div class="gyoza-modal-card">
+				<div class="gyoza-modal-head">
+					<span>搜索文章</span>
+					<button id="gyoza-search-close" type="button" aria-label="Close search">×</button>
+				</div>
+				<div class="gyoza-search-box">
+					<LiveSearch
+						placeholder="Search posts..."
+						class="gyoza-livesearch"
+						inputClass="site-search-input"
+						resultsClass="site-search-results"
+						resultClass="site-search-result"
+						collections={["posts", "pages"]}
+					/>
+				</div>
+				<div class="gyoza-modal-foot">
+					<a href="/search">进入全文搜索页 →</a>
 				</div>
 			</div>
-		</header>
+		</div>
 
-		<div id="page-shell" class="page-shell">
-			<div id="main-grid" class="main-grid">
-				<LeftSidebar
-					siteTitle={siteTitle}
-					siteTagline={siteTagline}
-					siteLogo={siteLogo}
-					currentPath={currentPath}
-				/>
-
-				<main
-					id="main-content-column"
-					class="main-content-column"
-					tabindex="-1"
-					transition:name="main-content"
-				>
-					<div class="main-stream">
-						<slot />
+		<!-- Gyoza Share Modal -->
+		<div
+			id="gyoza-share-modal"
+			class="gyoza-modal-backdrop"
+			role="dialog"
+			aria-modal="true"
+			aria-label="分享本文"
+			aria-hidden="true"
+		>
+			<div class="gyoza-modal-card gyoza-share-card">
+				<div class="gyoza-modal-head">
+					<span>分享此内容</span>
+					<button id="gyoza-share-close" type="button" aria-label="关闭">×</button>
+				</div>
+				<div class="gyoza-share-body">
+					<p class="gyoza-share-title">{headerMeta?.title || fullTitle}</p>
+					<div class="gyoza-share-actions">
+						<button type="button" class="gyoza-share-action" data-copy-link={currentUrl}>
+							复制文章链接
+						</button>
+						<a
+							class="gyoza-share-action"
+							href={`https://x.com/intent/tweet?url=${encodeURIComponent(currentUrl)}&text=${encodeURIComponent(headerMeta?.title || fullTitle)}`}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							分享到 X
+						</a>
 					</div>
-
-					<footer class="m3-card site-footer" data-reveal>
-						<div class="site-footer__inner">
-							<div class="site-footer__top">
-								<div class="site-footer__brand">
-									<a href="/" class="brand brand--footer">
-										<span class="brand__pill" aria-hidden="true"></span>
-										<span class="brand__name">{siteTitle}</span>
-									</a>
-									{siteTagline && <p class="site-footer__tagline">{siteTagline}</p>}
-								</div>
-
-								<div class="site-footer__cols">
-									{
-										menuItems.length > 0 && (
-											<nav aria-labelledby="footer-navigate">
-												<h2 id="footer-navigate" class="site-footer__heading">Navigate</h2>
-												<ul class="site-footer__links">
-													{menuItems.map((item) => (
-														<li>
-															<a
-																href={item.url}
-																target={item.target}
-																rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
-															>
-																{item.label}
-															</a>
-														</li>
-													))}
-												</ul>
-											</nav>
-										)
-									}
-									<div>
-										<h2 class="site-footer__heading">Connect</h2>
-										<ul class="site-footer__links">
-											<li>
-												<a href="/rss.xml">
-													<svg
-														viewBox="0 0 24 24"
-														fill="none"
-														stroke="currentColor"
-														stroke-width="1.8"
-														stroke-linecap="round"
-														stroke-linejoin="round"
-														aria-hidden="true"
-													>
-														<path d="M4 11a9 9 0 0 1 9 9" />
-														<path d="M4 4a16 16 0 0 1 16 16" />
-														<circle cx="5" cy="19" r="1" />
-													</svg>
-													RSS feed
-												</a>
-											</li>
-										</ul>
-									</div>
-								</div>
-							</div>
-
-							<div class="site-footer__widgets">
-								<WidgetArea name="footer" />
-							</div>
-
-							<div class="site-footer__bottom">
-								<p class="site-footer__meta">
-									{`© ${year} ${siteTitle}.`} Powered by{" "}
-									<a href="https://emdashcms.com">EmDash</a>
-								</p>
-								<div class="theme-switcher" role="group" aria-label="Footer color theme">
-									<button type="button" class="theme-btn" data-theme="light" aria-label="Light">
-										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-											<circle cx="12" cy="12" r="4"></circle>
-											<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-										</svg>
-									</button>
-									<button type="button" class="theme-btn" data-theme="dark" aria-label="Dark">
-										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-											<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />
-										</svg>
-									</button>
-									<button type="button" class="theme-btn" data-theme="system" aria-label="System">
-										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-											<rect x="2" y="3" width="20" height="14" rx="2"></rect>
-											<path d="M8 21h8M12 17v4" />
-										</svg>
-									</button>
-								</div>
-							</div>
-						</div>
-					</footer>
-				</main>
-
-				<RightSidebar showToc={isPostPage} hasHeadings={hasHeadings} />
+				</div>
 			</div>
 		</div>
 
-		<FloatingControls
-			isPostPage={isPostPage}
-			hasHeadings={hasHeadings}
-			hasComments={hasComments}
-		/>
-
-		<MobileDrawer
-			siteTitle={siteTitle}
-			siteTagline={siteTagline}
-			menuItems={menuItems}
-			isLoggedIn={isLoggedIn}
-		/>
-
-		<div id="copy-toast" class="m3-snackbar" role="status" aria-live="polite">
-			Link copied to clipboard
-		</div>
-
-		<script>
-			import { initMotionRuntime } from "../utils/motion";
-			initMotionRuntime();
-		</script>
-
-		<style is:global>
-			@layer base;
-
-			@layer base {
-				*:where(:not([class*="emdash"]):not([class*="ec-"])),
-				*:where(:not([class*="emdash"]):not([class*="ec-"]))::before,
-				*:where(:not([class*="emdash"]):not([class*="ec-"]))::after {
-					box-sizing: border-box;
-				}
-
-				body,
-				h1,
-				h2,
-				h3,
-				h4,
-				h5,
-				h6,
-				p,
-				ul,
-				ol,
-				figure,
-				blockquote,
-				dl,
-				dd {
-					margin: 0;
-				}
-
-				ul,
-				ol {
-					padding: 0;
-				}
-
-				@supports (color: light-dark(#000, #fff)) {
-					:root.light {
-						color-scheme: light;
-					}
-
-					:root.dark {
-						color-scheme: dark;
-					}
-				}
-
-				html {
-					scroll-behavior: smooth;
-					scrollbar-gutter: stable;
-					overflow-x: clip;
-					-webkit-text-size-adjust: 100%;
-				}
-
-				:target {
-					scroll-margin-block-start: calc(
-						var(--header-height, var(--nav-height)) + 1.5rem
-					);
-				}
-
-				body {
-					display: flex;
-					flex-direction: column;
-					min-height: 100vh;
-					overflow-x: clip;
-					font-family: var(--font-body);
-					font-size: var(--font-size-base);
-					line-height: var(--leading-normal);
-					color: var(--on-surface);
-					background: var(--page-bg);
-					-webkit-font-smoothing: antialiased;
-					-moz-osx-font-smoothing: grayscale;
-					transition:
-						background-color var(--m3e-duration-medium) var(--m3e-easing-standard),
-						color var(--m3e-duration-short) var(--m3e-easing-standard);
-				}
-
-				main:focus {
-					outline: none;
-				}
-
-				:where(:not([class*="emdash"]):not([class*="ec-"])):focus-visible {
-					outline: 2px solid var(--primary);
-					outline-offset: 2px;
-				}
-
-				img {
-					max-width: 100%;
-					height: auto;
-					display: block;
-				}
-
-				h1,
-				h2,
-				h3,
-				h4,
-				h5,
-				h6 {
-					font-family: var(--font-heading);
-					line-height: var(--leading-tight);
-					font-weight: var(--font-weight-heading);
-					letter-spacing: var(--tracking-snug);
-					text-wrap: balance;
-					overflow-wrap: break-word;
-				}
-
-				kbd {
-					font-family: var(--font-mono);
-				}
-
-				.sr-only {
-					position: absolute;
-					width: 1px;
-					height: 1px;
-					padding: 0;
-					margin: -1px;
-					overflow: hidden;
-					clip-path: inset(50%);
-					white-space: nowrap;
-					border: 0;
-				}
-
-				.skip-link {
-					position: fixed;
-					top: var(--spacing-2);
-					inset-inline-start: var(--spacing-2);
-					z-index: 250;
-					padding: var(--spacing-2) var(--spacing-4);
-					border-radius: var(--shape-corner-full);
-					background: var(--primary);
-					color: var(--on-primary);
-					font-size: var(--font-size-sm);
-					font-weight: 600;
-					text-decoration: none;
-					translate: 0 calc(-100% - var(--spacing-4));
-					transition: translate var(--transition-fast);
-				}
-
-				.skip-link:focus-visible {
-					translate: 0 0;
-				}
-
-				.eyebrow {
-					font-family: var(--font-mono);
-					font-size: var(--font-size-label);
-					font-weight: 600;
-					line-height: var(--leading-snug);
-					letter-spacing: var(--tracking-wider);
-					text-transform: uppercase;
-					color: var(--primary);
-				}
-
-				.btn {
-					display: inline-flex;
-					align-items: center;
-					justify-content: center;
-					gap: 0.5rem;
-					min-height: 2.5rem;
-					padding: 0.5rem 1.25rem;
-					border: 0;
-					border-radius: var(--shape-corner-full);
-					background: var(--primary);
-					color: var(--on-primary);
-					font: inherit;
-					font-size: var(--font-size-sm);
-					font-weight: 600;
-					line-height: 1;
-					white-space: nowrap;
-					text-decoration: none;
-					cursor: pointer;
-					transition:
-						background-color var(--m3e-duration-short) var(--m3e-easing-standard),
-						transform var(--m3e-duration-short) var(--m3e-easing-standard);
-				}
-
-				.btn:hover {
-					background: var(--color-brand-hover);
-				}
-
-				.btn:active {
-					transform: scale(0.96);
-				}
-
-				.btn svg {
-					width: 1rem;
-					height: 1rem;
-					flex-shrink: 0;
-				}
-
-				.btn--tonal {
-					background: var(--primary-container);
-					color: var(--on-primary-container);
-				}
-
-				.btn--tonal:hover {
-					background: color-mix(in oklab, var(--primary) 16%, var(--primary-container));
-				}
-
-				.btn--ghost {
-					background: var(--surface-container-low);
-					color: var(--on-surface);
-					border: 1px solid var(--outline-variant);
-				}
-
-				.btn--ghost:hover {
-					background: var(--surface-container);
-					color: var(--primary);
-				}
-
-				.btn--sm {
-					min-height: 2rem;
-					padding: 0.25rem 0.875rem;
-					font-size: var(--font-size-xs);
-				}
-
-				.icon-btn {
-					display: inline-grid;
-					place-items: center;
-					width: 2.5rem;
-					height: 2.5rem;
-					border: 0;
-					border-radius: var(--shape-corner-full);
-					background: transparent;
-					color: var(--on-surface-variant);
-					text-decoration: none;
-					cursor: pointer;
-				}
-
-				.icon-btn:hover {
-					color: var(--on-surface);
-				}
-
-				.icon-btn svg {
-					width: 1.25rem;
-					height: 1.25rem;
-				}
-
-				.arrow-link {
-					display: inline-flex;
-					align-items: center;
-					gap: 0.375rem;
-					font-size: var(--font-size-sm);
-					font-weight: 600;
-					color: var(--primary);
-					text-decoration: none;
-					white-space: nowrap;
-				}
-
-				.arrow-link svg {
-					width: 1rem;
-					height: 1rem;
-					transition: transform var(--m3e-duration-short) var(--m3e-easing-emphasized-decelerate);
-				}
-
-				.arrow-link:hover svg {
-					transform: translateX(3px);
-				}
-
-				.post-grid {
-					display: grid;
-					grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-					gap: 1rem;
-				}
-
-				.empty-state {
-					display: flex;
-					flex-direction: column;
-					align-items: center;
-					gap: 0.75rem;
-					padding: 3rem 1.5rem;
-					text-align: center;
-				}
-
-				.empty-state__title {
-					font-size: 1.375rem;
-					color: var(--on-surface);
-				}
-
-				.empty-state__text {
-					color: var(--on-surface-variant);
-					max-width: 38ch;
-				}
-
-				.empty-state__actions {
-					display: flex;
-					flex-wrap: wrap;
-					justify-content: center;
-					gap: 0.75rem;
-					margin-top: 0.5rem;
-				}
-			}
-		</style>
-
-		<style>
-			/* TopAppBar (Shirone M3E) */
-			.top-app-bar {
-				position: sticky;
-				top: 0;
-				z-index: 50;
-				width: 100%;
-				background: color-mix(in oklab, var(--surface) 88%, transparent);
-				backdrop-filter: saturate(1.3) blur(14px);
-				-webkit-backdrop-filter: saturate(1.3) blur(14px);
-				border-bottom: 1px solid var(--color-border-subtle);
-				transition:
-					background-color var(--m3e-duration-medium) var(--m3e-easing-standard),
-					box-shadow var(--m3e-duration-medium) var(--m3e-easing-standard),
-					border-color var(--m3e-duration-medium) var(--m3e-easing-standard);
-			}
-
-			.top-app-bar.top-app-bar--scrolled {
-				background: color-mix(in oklab, var(--surface-container) 94%, transparent);
-				box-shadow: var(--m3e-elevation-2);
-				border-bottom-color: transparent;
-			}
-
-			.top-app-bar__inner {
-				max-width: var(--page-width);
-				height: var(--nav-height);
-				margin-inline: auto;
-				padding-inline: clamp(0.75rem, 2vw, 1.5rem);
-				display: flex;
-				align-items: center;
-				gap: 0.5rem;
-				min-width: 0;
-			}
-
-			.top-app-bar__menu-btn {
-				flex-shrink: 0;
-			}
-
-			@media (min-width: 1024px) {
-				.top-app-bar__menu-btn {
-					display: none;
-				}
-			}
-
-			.brand {
-				display: inline-flex;
-				align-items: center;
-				gap: 0.625rem;
-				min-width: 0;
-				padding-inline: 0.375rem;
-				color: var(--on-surface);
-				font-size: 1.0625rem;
-				font-weight: 700;
-				text-decoration: none;
-			}
-
-			.brand__pill {
-				display: inline-block;
-				flex-shrink: 0;
-				width: 0.25rem;
-				height: 1.25rem;
-				border-radius: var(--shape-corner-full);
-				background: var(--primary);
-				transition: height var(--m3e-duration-short) var(--m3e-easing-emphasized-decelerate);
-			}
-
-			.brand:hover .brand__pill {
-				height: 1.625rem;
-			}
-
-			.brand:hover .brand__name {
-				color: var(--primary);
-			}
-
-			.brand__name {
-				max-width: 15rem;
-				overflow: hidden;
-				text-overflow: ellipsis;
-				white-space: nowrap;
-				transition: color var(--m3e-duration-short) var(--m3e-easing-standard);
-			}
-
-			.brand__logo {
-				height: 32px;
-				width: auto;
-				max-width: 160px;
-				object-fit: contain;
-			}
-
-			.top-app-bar__nav {
-				position: relative;
-				display: none;
-				align-items: center;
-				height: 100%;
-				margin-inline-start: 0.75rem;
-				min-width: 0;
-			}
-
-			@media (min-width: 1024px) {
-				.top-app-bar__nav {
-					display: flex;
-				}
-			}
-
-			.top-app-bar__nav ul {
-				display: flex;
-				align-items: center;
-				gap: 0.25rem;
-				list-style: none;
-			}
-
-			.top-app-bar__nav-link {
-				position: relative;
-				display: inline-flex;
-				align-items: center;
-				height: 2.5rem;
-				padding: 0 0.875rem;
-				border-radius: var(--shape-corner-full);
-				font-size: 0.875rem;
-				font-weight: 600;
-				color: var(--on-surface-variant);
-				text-decoration: none;
-				white-space: nowrap;
-			}
-
-			.top-app-bar__nav-link:hover {
-				color: var(--on-surface);
-			}
-
-			.top-app-bar__nav-link--active {
-				color: var(--primary);
-			}
-
-			.top-app-bar__indicator {
-				position: absolute;
-				bottom: 0.25rem;
-				left: 0;
-				height: 3px;
-				width: 24px;
-				border-radius: var(--shape-corner-full);
-				background: var(--primary);
-				opacity: 0;
-				pointer-events: none;
-				transition:
-					transform 260ms var(--m3e-easing-emphasized-decelerate),
-					width 260ms var(--m3e-easing-emphasized-decelerate),
-					opacity var(--m3e-duration-short) var(--m3e-easing-standard);
-			}
-
-			.top-app-bar__actions {
-				display: flex;
-				align-items: center;
-				gap: 0.5rem;
-				margin-inline-start: auto;
-				min-width: 0;
-			}
-
-			/* EmDash LiveSearch Pill */
-			.site-search {
-				position: relative;
-				width: var(--search-input-width);
-				display: none;
-			}
-
-			@media (min-width: 768px) {
-				.site-search {
-					display: block;
-				}
-			}
-
-			.site-search__icon {
-				position: absolute;
-				inset-inline-start: 0.75rem;
-				top: 50%;
-				z-index: 1;
-				width: 1rem;
-				height: 1rem;
-				translate: 0 -50%;
-				color: var(--on-surface-variant);
-				pointer-events: none;
-			}
-
-			.site-search :global(.site-search__field) {
-				display: block;
-				width: 100%;
-			}
-
-			.site-search :global(.site-search-input) {
-				width: 100%;
-				height: 2.375rem;
-				padding-block: 0;
-				padding-inline: 2.25rem 3rem;
-				border: 1px solid var(--outline-variant);
-				border-radius: var(--shape-corner-full);
-				background: var(--surface-container-low);
-				color: var(--on-surface);
-				font-family: var(--font-body);
-				font-size: 0.875rem;
-				transition:
-					border-color var(--m3e-duration-short) var(--m3e-easing-standard),
-					background-color var(--m3e-duration-short) var(--m3e-easing-standard),
-					box-shadow var(--m3e-duration-short) var(--m3e-easing-standard);
-			}
-
-			.site-search :global(.site-search-input)::placeholder {
-				color: var(--on-surface-variant);
-			}
-
-			.site-search :global(.site-search-input):focus {
-				outline: none;
-				border-color: var(--primary);
-				background: var(--surface-container-lowest);
-				box-shadow: 0 0 0 3px var(--color-brand-ring);
-			}
-
-			.site-search__kbd {
-				position: absolute;
-				inset-inline-end: 0.5rem;
-				top: 50%;
-				translate: 0 -50%;
-				padding: 2px 6px;
-				border-radius: var(--shape-corner-xs);
-				background: var(--surface-container);
-				color: var(--on-surface-variant);
-				font-size: 11px;
-				font-weight: 600;
-				line-height: 1.3;
-				pointer-events: none;
-				transition: opacity var(--m3e-duration-short);
-			}
-
-			.site-search:focus-within .site-search__kbd,
-			.site-search:has(input:not(:placeholder-shown)) .site-search__kbd {
-				opacity: 0;
-			}
-
-			.site-search :global(.site-search-results) {
-				top: calc(100% + 0.5rem);
-				inset-inline: auto 0;
-				width: max(100%, 23rem);
-				padding: 0.375rem;
-				border: 1px solid var(--outline-variant);
-				border-radius: var(--shape-corner-l);
-				background: var(--surface-container-high);
-				box-shadow: var(--m3e-elevation-3);
-				max-height: min(420px, 70vh);
-				overflow-y: auto;
-				z-index: 80;
-			}
-
-			.site-search :global(.site-search-result) {
-				display: grid;
-				gap: 2px;
-				padding: 0.625rem 0.75rem;
-				border: 0;
-				border-radius: var(--shape-corner-m);
-				color: var(--on-surface);
-				text-decoration: none;
-			}
-
-			.site-search :global(.site-search-result:hover),
-			.site-search :global(.site-search-result.focused) {
-				background: color-mix(in oklab, var(--on-surface) 8%, transparent);
-			}
-
-			.site-search-link {
-				display: inline-grid;
-			}
-
-			@media (min-width: 768px) {
-				.site-search-link {
-					display: none;
-				}
-			}
-
-			.top-app-bar__motion-btn,
-			.top-app-bar__theme {
-				display: none;
-			}
-
-			@media (min-width: 640px) {
-				.top-app-bar__motion-btn {
-					display: inline-grid;
-				}
-
-				.top-app-bar__theme {
-					display: inline-flex;
-				}
-			}
-
-			.top-app-bar__motion-btn.is-active {
-				background: var(--primary-container);
-				color: var(--on-primary-container);
-			}
-
-			/* Theme Switcher Pill */
-			.theme-switcher {
-				display: inline-flex;
-				gap: 2px;
-				padding: 3px;
-				border-radius: var(--shape-corner-full);
-				background: var(--surface-container);
-			}
-
-			.theme-btn {
-				display: grid;
-				place-items: center;
-				width: 1.75rem;
-				height: 1.75rem;
-				padding: 0;
-				border: 0;
-				border-radius: var(--shape-corner-full);
-				background: transparent;
-				color: var(--on-surface-variant);
-				cursor: pointer;
-				transition:
-					color var(--m3e-duration-short) var(--m3e-easing-standard),
-					background-color var(--m3e-duration-short) var(--m3e-easing-standard),
-					transform var(--m3e-duration-short) var(--m3e-easing-standard);
-			}
-
-			.theme-btn:hover {
-				color: var(--on-surface);
-			}
-
-			.theme-btn:active {
-				transform: scale(0.92);
-			}
-
-			.theme-btn.active {
-				background: var(--card-bg);
-				color: var(--primary);
-				box-shadow: var(--m3e-elevation-1);
-			}
-
-			.theme-btn svg {
-				width: 0.9375rem;
-				height: 0.9375rem;
-			}
-
-			/* Reading-First 3-Column Shell */
-			.page-shell {
-				flex: 1;
-				width: 100%;
-				max-width: var(--page-width);
-				margin-inline: auto;
-				padding: 1rem clamp(0.625rem, 2vw, 1.5rem) 2.5rem;
-				overflow-x: clip;
-			}
-
-			.main-grid {
-				display: grid;
-				grid-template-columns: minmax(0, 1fr);
-				gap: 1rem;
-				align-items: start;
-				min-width: 0;
-			}
-
-			/* Mobile (< 1024px): Reading-First Order */
-			.main-content-column {
-				order: 1;
-				min-width: 0;
-				display: flex;
-				flex-direction: column;
-				gap: 1rem;
-			}
-
-			:global(#sidebar-left) {
-				order: 2;
-			}
-
-			:global(#sidebar-right) {
-				order: 3;
-			}
-
-			.main-stream {
-				display: flex;
-				flex-direction: column;
-				gap: 1rem;
-				min-width: 0;
-			}
-
-			/* Tablet (1024px - 1279px): 2 columns (Left Sidebar + Main), Right Sidebar below */
-			@media (min-width: 1024px) {
-				.main-grid {
-					grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-					align-items: stretch;
-					gap: 1.25rem;
-				}
-
-				:global(#sidebar-left) {
-					order: 0;
-					grid-column: 1;
-					grid-row: 1 / span 2;
-					align-self: stretch;
-				}
-
-				.main-content-column {
-					order: 0;
-					grid-column: 2;
-					grid-row: 1;
-				}
-
-				:global(#sidebar-right) {
-					order: 0;
-					grid-column: 2;
-					grid-row: 2;
-				}
-			}
-
-			/* Desktop (>= 1280px): Full 3-Column Layout */
-			@media (min-width: 1280px) {
-				.main-grid {
-					grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--sidebar-width);
-					align-items: stretch;
-					gap: 1.25rem;
-				}
-
-				:global(#sidebar-left) {
-					grid-column: 1;
-					grid-row: 1;
-					align-self: stretch;
-				}
-
-				.main-content-column {
-					grid-column: 2;
-					grid-row: 1;
-				}
-
-				:global(#sidebar-right) {
-					grid-column: 3;
-					grid-row: 1;
-					align-self: stretch;
-				}
-			}
-
-			/* Footer M3 Card */
-			.site-footer {
-				margin-top: 0.5rem;
-				padding: 1.5rem;
-			}
-
-			.site-footer__inner {
-				display: flex;
-				flex-direction: column;
-				gap: 1.25rem;
-			}
-
-			.site-footer__top {
-				display: flex;
-				flex-wrap: wrap;
-				justify-content: space-between;
-				gap: 1.5rem;
-			}
-
-			.site-footer__brand {
-				min-width: 0;
-				max-width: 24rem;
-			}
-
-			.brand--footer {
-				padding-inline: 0;
-			}
-
-			.site-footer__tagline {
-				margin-top: 0.5rem;
-				font-size: 0.875rem;
-				color: var(--on-surface-variant);
-			}
-
-			.site-footer__cols {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 2rem;
-			}
-
-			.site-footer__heading {
-				font-size: 0.75rem;
-				font-family: var(--font-mono);
-				letter-spacing: var(--tracking-wider);
-				text-transform: uppercase;
-				color: var(--primary);
-				margin-bottom: 0.625rem;
-			}
-
-			.site-footer__links {
-				list-style: none;
-				display: flex;
-				flex-direction: column;
-				gap: 0.375rem;
-			}
-
-			.site-footer__links a {
-				display: inline-flex;
-				align-items: center;
-				gap: 0.375rem;
-				font-size: 0.875rem;
-				color: var(--on-surface-variant);
-				text-decoration: none;
-			}
-
-			.site-footer__links a:hover {
-				color: var(--primary);
-			}
-
-			.site-footer__links svg {
-				width: 0.9375rem;
-				height: 0.9375rem;
-			}
-
-			.site-footer__widgets:not(:has(.widget)) {
-				display: none;
-			}
-
-			.site-footer__widgets :global(.widget-area) {
-				display: grid;
-				grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-				gap: 1rem;
-				padding-top: 1rem;
-				border-top: 1px dashed var(--outline-variant);
-			}
-
-			.site-footer__widgets :global(.widget__title) {
-				font-size: 0.75rem;
-				font-family: var(--font-mono);
-				letter-spacing: var(--tracking-wider);
-				text-transform: uppercase;
-				color: var(--primary);
-				margin-bottom: 0.5rem;
-			}
-
-			.site-footer__widgets :global(.widget__content) {
-				font-size: 0.8125rem;
-				color: var(--on-surface-variant);
-			}
-
-			.site-footer__widgets :global(.widget__content ul) {
-				list-style: none;
-				display: grid;
-				gap: 0.375rem;
-			}
-
-			.site-footer__bottom {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				justify-content: space-between;
-				gap: 0.75rem;
-				padding-top: 1rem;
-				border-top: 1px solid var(--color-border-subtle);
-			}
-
-			.site-footer__meta {
-				font-size: 0.8125rem;
-				color: var(--on-surface-variant);
-			}
-
-			.site-footer__meta a {
-				color: var(--primary);
-				text-decoration: none;
-			}
-
-			/* Copy Toast Snackbar */
-			.m3-snackbar {
-				position: fixed;
-				bottom: 1.5rem;
-				left: 50%;
-				transform: translate(-50%, 1rem);
-				z-index: 120;
-				padding: 0.625rem 1.25rem;
-				border-radius: var(--shape-corner-full);
-				background: var(--inverse-surface);
-				color: var(--inverse-on-surface);
-				font-size: 0.875rem;
-				font-weight: 500;
-				box-shadow: var(--m3e-elevation-3);
-				opacity: 0;
-				pointer-events: none;
-				transition:
-					opacity var(--m3e-duration-short) var(--m3e-easing-standard),
-					transform var(--m3e-duration-medium) var(--m3e-easing-emphasized-decelerate);
-			}
-
-			.m3-snackbar.is-visible {
-				opacity: 1;
-				transform: translate(-50%, 0);
-			}
-		</style>
+		<div id="gyoza-toast" class="gyoza-toast" role="status" aria-live="polite"></div>
 
 		<EmDashBodyEnd page={pageCtx} />
+
+		<script>
+			import { initGyozaRuntime } from "../utils/gyoza-runtime";
+			initGyozaRuntime();
+		</script>
+
+		<style>
+			.gyoza-page-stage {
+				animation: gyozaFadeIn 220ms ease-out both;
+			}
+
+			.gyoza-fab-stack {
+				position: fixed;
+				right: 1rem;
+				bottom: 1.5rem;
+				z-index: 45;
+				display: flex;
+				flex-direction: column;
+				align-items: flex-end;
+				gap: 0.625rem;
+			}
+
+			.gyoza-fab-btn {
+				width: 2.5rem;
+				height: 2.5rem;
+				border-radius: 9999px;
+				border: 1px solid rgb(var(--color-border-primary));
+				background-color: rgb(var(--color-bg-primary) / 0.78);
+				color: rgb(var(--color-text-primary));
+				backdrop-filter: blur(10px);
+				box-shadow: 0 8px 20px -6px rgb(0 0 0 / 0.14);
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				cursor: pointer;
+				transition:
+					transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+					opacity 180ms ease,
+					color 150ms ease,
+					border-color 150ms ease;
+			}
+
+			.gyoza-fab-btn:hover {
+				color: rgb(var(--color-accent));
+				border-color: rgb(var(--color-accent) / 0.5);
+				transform: translateY(-2px);
+			}
+
+			.gyoza-fab-btn svg {
+				width: 1.15rem;
+				height: 1.15rem;
+			}
+
+			.gyoza-fab-top {
+				opacity: 0;
+				transform: scale(0.6);
+				pointer-events: none;
+			}
+
+			.gyoza-fab-top.is-visible {
+				opacity: 1;
+				transform: scale(1);
+				pointer-events: auto;
+			}
+
+			.gyoza-mobile-toc-slot {
+				position: relative;
+			}
+
+			@media (min-width: 1024px) {
+				.gyoza-mobile-toc-slot {
+					display: none;
+				}
+			}
+
+			.gyoza-mobile-toc-panel {
+				position: absolute;
+				bottom: calc(100% + 0.75rem);
+				right: 0;
+				width: min(84vw, 20rem);
+				max-height: min(62dvh, 24rem);
+				display: flex;
+				flex-direction: column;
+				border-radius: 0.75rem;
+				border: 1px solid rgb(var(--color-border-primary));
+				background-color: rgb(var(--color-bg-primary) / 0.96);
+				backdrop-filter: blur(14px);
+				box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.24);
+				overflow: hidden;
+				opacity: 0;
+				transform: translateY(10px) scale(0.95);
+				pointer-events: none;
+				transition:
+					opacity 180ms ease,
+					transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+			}
+
+			.gyoza-mobile-toc-panel.is-open {
+				opacity: 1;
+				transform: translateY(0) scale(1);
+				pointer-events: auto;
+			}
+
+			.gyoza-mobile-toc-panel__head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0.65rem 0.9rem;
+				border-bottom: 1px solid rgb(var(--color-border-primary));
+				font-size: 0.875rem;
+				font-weight: 700;
+				color: rgb(var(--color-accent));
+			}
+
+			.gyoza-mobile-toc-panel__head button {
+				border: 0;
+				background: transparent;
+				color: rgb(var(--color-text-secondary));
+				font-size: 1.25rem;
+				line-height: 1;
+				cursor: pointer;
+			}
+
+			.gyoza-mobile-toc-list {
+				list-style: none;
+				padding: 0.5rem 0.25rem;
+				overflow-y: auto;
+				display: flex;
+				flex-direction: column;
+				gap: 0.25rem;
+			}
+
+			.gyoza-mobile-toc-list :global(.gyoza-toc-item) {
+				position: relative;
+			}
+
+			.gyoza-mobile-toc-list :global(.gyoza-toc-bar) {
+				position: absolute;
+				left: 0.5rem;
+				top: 0.72rem;
+				height: 3px;
+				border-radius: 9999px;
+				background-color: rgb(var(--color-text-secondary) / 0.35);
+			}
+
+			.gyoza-mobile-toc-list :global(.gyoza-toc-item.is-active .gyoza-toc-bar) {
+				background-color: rgb(var(--color-accent));
+			}
+
+			.gyoza-mobile-toc-list :global(.gyoza-toc-link) {
+				display: block;
+				padding-block: 0.35rem;
+				padding-right: 0.75rem;
+				font-size: 0.84rem;
+				color: rgb(var(--color-text-secondary));
+				text-decoration: none;
+			}
+
+			.gyoza-mobile-toc-list :global(.gyoza-toc-item.is-active .gyoza-toc-link) {
+				color: rgb(var(--color-accent));
+				font-weight: 600;
+			}
+
+			/* Modals (Search & Share) */
+			.gyoza-modal-backdrop {
+				position: fixed;
+				inset: 0;
+				z-index: 220;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				padding: 1rem;
+				background: rgb(0 0 0 / 0.38);
+				backdrop-filter: blur(4px);
+				opacity: 0;
+				pointer-events: none;
+				transition: opacity 180ms ease;
+			}
+
+			.gyoza-modal-backdrop.is-open {
+				opacity: 1;
+				pointer-events: auto;
+			}
+
+			.gyoza-modal-card {
+				width: min(560px, 100%);
+				max-height: 75vh;
+				display: flex;
+				flex-direction: column;
+				border-radius: 0.75rem;
+				border: 1px solid rgb(var(--color-border-primary));
+				background-color: rgb(var(--color-bg-primary));
+				color: rgb(var(--color-text-primary));
+				box-shadow: 0 24px 50px -14px rgb(0 0 0 / 0.3);
+				overflow: hidden;
+				transform: translateY(12px) scale(0.97);
+				transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+			}
+
+			.gyoza-modal-backdrop.is-open .gyoza-modal-card {
+				transform: translateY(0) scale(1);
+			}
+
+			.gyoza-modal-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				padding: 0.75rem 1rem;
+				border-bottom: 1px solid rgb(var(--color-border-primary));
+				font-weight: 600;
+			}
+
+			.gyoza-modal-head button {
+				border: 0;
+				background: transparent;
+				color: rgb(var(--color-text-secondary));
+				font-size: 1.35rem;
+				line-height: 1;
+				cursor: pointer;
+			}
+
+			.gyoza-search-box {
+				padding: 0.875rem 1rem;
+				overflow-y: auto;
+			}
+
+			.gyoza-search-box :global(.site-search-input) {
+				width: 100%;
+				padding: 0.625rem 0.875rem;
+				border-radius: 0.5rem;
+				border: 1px solid rgb(var(--color-border-primary));
+				background: rgb(var(--color-bg-secondary) / 0.6);
+				color: rgb(var(--color-text-primary));
+				font: inherit;
+				outline: none;
+			}
+
+			.gyoza-search-box :global(.site-search-input:focus) {
+				border-color: rgb(var(--color-accent));
+			}
+
+			.gyoza-search-box :global(.site-search-results) {
+				margin-top: 0.75rem;
+				display: flex;
+				flex-direction: column;
+				gap: 0.375rem;
+			}
+
+			.gyoza-search-box :global(.site-search-result) {
+				display: block;
+				padding: 0.55rem 0.75rem;
+				border-radius: 0.5rem;
+				color: rgb(var(--color-text-primary));
+				text-decoration: none;
+			}
+
+			.gyoza-search-box :global(.site-search-result:hover) {
+				background: rgb(var(--color-accent) / 0.12);
+				color: rgb(var(--color-accent));
+			}
+
+			.gyoza-modal-foot {
+				padding: 0.625rem 1rem;
+				border-top: 1px solid rgb(var(--color-border-primary));
+				display: flex;
+				justify-content: flex-end;
+				font-size: 0.8125rem;
+			}
+
+			.gyoza-modal-foot a {
+				color: rgb(var(--color-accent));
+				text-decoration: none;
+			}
+
+			.gyoza-share-card {
+				width: min(400px, 100%);
+			}
+
+			.gyoza-share-body {
+				padding: 1rem;
+				display: flex;
+				flex-direction: column;
+				gap: 1rem;
+			}
+
+			.gyoza-share-title {
+				font-size: 0.9375rem;
+				font-weight: 600;
+			}
+
+			.gyoza-share-actions {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.625rem;
+			}
+
+			.gyoza-share-action {
+				padding: 0.5rem 1rem;
+				border-radius: 0.5rem;
+				border: 1px solid rgb(var(--color-border-primary));
+				background: rgb(var(--color-accent) / 0.12);
+				color: rgb(var(--color-accent));
+				font: inherit;
+				font-size: 0.875rem;
+				font-weight: 500;
+				text-decoration: none;
+				cursor: pointer;
+			}
+
+			.gyoza-share-action:hover {
+				background: rgb(var(--color-accent) / 0.22);
+			}
+		</style>
 	</body>
 </html>

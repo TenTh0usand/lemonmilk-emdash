@@ -1,0 +1,75 @@
+---
+import { getEmDashCollection } from "emdash";
+import Base from "../layouts/Base.astro";
+import Highlight from "../components/Highlight.astro";
+import Timeline from "../components/Timeline.astro";
+
+const { entries: posts, cacheHint } = await getEmDashCollection("posts", {
+	orderBy: { published_at: "desc" },
+	limit: 100,
+});
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+---
+
+<Base title="归档" description="博客文章时间线归档">
+	<div class="gyoza-narrow">
+		<header class="archives-head" data-gyoza-reveal>
+			<h1 class="archives-title">
+				<Highlight>归档</Highlight>
+			</h1>
+			<p class="archives-count">共产出 {posts.length} 篇文章，再接再厉。</p>
+			<hr class="archives-hr" />
+			<div class="timeline-progress">
+				<p>
+					今天是 <span id="tp-year">2026</span> 年的第 <span id="tp-day">--</span> 天
+				</p>
+				<p>
+					今年已过 <span id="tp-year-pct">--</span>%
+				</p>
+				<p>
+					今天已过 <span id="tp-day-pct">--</span>%
+				</p>
+			</div>
+		</header>
+
+		<Timeline posts={posts} />
+	</div>
+</Base>
+
+<style>
+	.archives-head {
+		margin-bottom: 2rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.archives-title {
+		font-size: 2.25rem;
+		font-weight: 700;
+	}
+
+	.archives-count {
+		color: rgb(var(--color-text-primary));
+	}
+
+	.archives-hr {
+		width: 100px;
+		border: 0;
+		border-top: 1px solid rgb(var(--color-border-primary));
+	}
+
+	.timeline-progress {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		font-size: 0.9375rem;
+		font-variant-numeric: tabular-nums;
+		color: rgb(var(--color-text-secondary));
+	}
+
+	.timeline-progress span {
+		color: rgb(var(--color-accent));
+		font-weight: 600;
+	}
+</style>

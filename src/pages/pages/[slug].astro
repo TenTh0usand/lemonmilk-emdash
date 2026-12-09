@@ -7,23 +7,22 @@ import {
 } from "emdash";
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
+import Highlight from "../../components/Highlight.astro";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
-import "../../styles/prose.css";
 
 const slug = decodeSlug(Astro.params.slug);
-
 if (!slug) {
 	return Astro.rewrite("/404");
 }
 
 const { entry: page, error, cacheHint } = await getEmDashEntry("pages", slug);
 if (error) throw error;
-
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
 if (!page) {
 	return Astro.rewrite("/404");
 }
+
 const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
 const seo = getSeoMeta(page, {
 	siteTitle,
@@ -39,58 +38,34 @@ const seo = getSeoMeta(page, {
 	canonical={seo.canonical}
 	robots={seo.robots}
 	content={{ collection: "pages", id: page.data.id, slug }}
+	showHeadGradient={true}
+	headerMeta={{
+		title: page.data.title || "Page",
+		description: siteTitle,
+		slug: Astro.url.pathname,
+	}}
 >
-	<article class="m3-card static-page" data-reveal="hero">
-		<header class="static-page__header">
-			<p class="eyebrow">Page</p>
-			<div class="static-page__title-row">
-				<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
-				<h1 class="static-page__title" {...page.edit.title}>{page.data.title}</h1>
-			</div>
+	<div class="gyoza-narrow">
+		<header class="spec-head" data-gyoza-reveal>
+			<h1 class="spec-title" {...page.edit.title}>
+				<Highlight>{page.data.title}</Highlight>
+			</h1>
 		</header>
 
-		<div class="static-page__divider" aria-hidden="true"></div>
-
-		<div class="prose static-page__prose" {...page.edit.content}>
+		<article class="markdown" {...page.edit.content} data-gyoza-reveal>
 			<PortableText value={page.data.content} />
-		</div>
-	</article>
+		</article>
+	</div>
 </Base>
 
 <style>
-	.static-page {
-		padding: clamp(1.25rem, 1rem + 1.5vw, 2.25rem);
-		min-width: 0;
+	.spec-head {
+		margin-bottom: 2.5rem;
+		text-align: center;
 	}
 
-	.static-page__header {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-	}
-
-	.static-page__title-row {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		min-width: 0;
-	}
-
-	.static-page__title {
-		flex: 1;
-		min-width: 0;
-		font-size: clamp(1.625rem, 1.25rem + 1.4vw, 2.25rem);
-		font-weight: 700;
-		line-height: 1.22;
-		color: var(--on-surface);
-	}
-
-	.static-page__divider {
-		border-bottom: 1px dashed var(--outline-variant);
-		margin-block: 1.25rem 1.5rem;
-	}
-
-	.static-page__prose {
-		margin-top: 0;
+	.spec-title {
+		font-size: clamp(1.875rem, 1.4rem + 1.5vw, 2.5rem);
+		font-weight: 800;
 	}
 </style>

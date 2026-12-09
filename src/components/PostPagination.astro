@@ -1,0 +1,104 @@
+---
+interface Props {
+	basePath: string;
+	cursor?: string;
+	nextCursor?: string;
+}
+
+const { basePath, cursor, nextCursor } = Astro.props;
+const show = Boolean(cursor || nextCursor);
+---
+
+{
+	show && (
+		<nav class="gyoza-pagination" aria-label="Pagination">
+			{cursor ? (
+				<a class="page-btn" href={basePath} aria-label="返回第一页">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="m15 18-6-6 6-6" />
+					</svg>
+					<span>第一页</span>
+				</a>
+			) : (
+				<span class="page-btn is-disabled" aria-disabled="true">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="m15 18-6-6 6-6" />
+					</svg>
+					<span>第一页</span>
+				</span>
+			)}
+
+			<span class="page-current">{cursor ? "Archive" : "1"}</span>
+
+			{nextCursor ? (
+				<a
+					class="page-btn"
+					href={`${basePath}?cursor=${encodeURIComponent(nextCursor)}`}
+					aria-label="下一页"
+				>
+					<span>下一页</span>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="m9 18 6-6-6-6" />
+					</svg>
+				</a>
+			) : (
+				<span class="page-btn is-disabled" aria-disabled="true">
+					<span>已到底</span>
+				</span>
+			)}
+		</nav>
+	)
+}
+
+<style>
+	.gyoza-pagination {
+		margin-top: 2.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+	}
+
+	.page-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		height: 2.25rem;
+		padding-inline: 0.875rem;
+		border-radius: 0.5rem;
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-primary));
+		text-decoration: none;
+		transition: background-color 180ms ease;
+		user-select: none;
+	}
+
+	a.page-btn:hover {
+		background-color: rgb(var(--color-accent) / 0.18);
+	}
+
+	.page-btn.is-disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+
+	.page-btn svg {
+		width: 1rem;
+		height: 1rem;
+	}
+
+	.page-current {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.25rem;
+		height: 2.25rem;
+		padding-inline: 0.625rem;
+		border-radius: 0.5rem;
+		background-color: rgb(var(--color-accent));
+		color: var(--on-primary);
+		font-size: 0.875rem;
+		font-weight: 600;
+		user-select: none;
+	}
+</style>

@@ -1,0 +1,81 @@
+/* ==========================================================================
+   Gyoza Design Tokens (Mapped dynamically via AccentColorInjector & EmDash UI)
+   ========================================================================== */
+
+:root {
+	--color-accent: 3 150 255;
+	--color-bg-root: 243 247 250;
+	--color-bg-primary: 255 255 255;
+	--color-bg-secondary: 244 244 245;
+	--color-text-primary: 55 58 60;
+	--color-text-secondary: 113 113 122;
+	--color-border-primary: 228 228 231;
+
+	--header-height: 64px;
+	--container-max: 1100px;
+	--reading-max: 800px;
+
+	--radius-sm: 0.375rem;
+	--radius-md: 0.5rem;
+	--radius-lg: 0.75rem;
+	--radius-xl: 1rem;
+	--radius-full: 9999px;
+
+	--ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--duration-fast: 150ms;
+	--duration-med: 280ms;
+
+	/* Map EmDash / Prose / Built-in widget variables cleanly to Gyoza palette */
+	--accent: rgb(var(--color-accent));
+	--primary: rgb(var(--color-accent));
+	--on-primary: #ffffff;
+	--primary-container: rgb(var(--color-accent) / 0.14);
+	--on-primary-container: rgb(var(--color-accent));
+	--surface: rgb(var(--color-bg-primary));
+	--surface-container: rgb(var(--color-bg-secondary));
+	--surface-container-low: rgb(var(--color-bg-secondary));
+	--surface-container-high: rgb(var(--color-bg-secondary));
+	--surface-container-lowest: rgb(var(--color-bg-primary));
+	--on-surface: rgb(var(--color-text-primary));
+	--on-surface-variant: rgb(var(--color-text-secondary));
+	--outline: rgb(var(--color-border-primary));
+	--outline-variant: rgb(var(--color-border-primary));
+	--color-border: rgb(var(--color-border-primary));
+	--color-bg: rgb(var(--color-bg-primary));
+	--color-text: rgb(var(--color-text-primary));
+	--color-text-muted: rgb(var(--color-text-secondary));
+	--color-link: rgb(var(--color-accent));
+	--color-brand: rgb(var(--color-accent));
+	--color-brand-ring: rgb(var(--color-accent) / 0.25);
+
+	--font-heading: var(--font-body), "Noto Sans SC", "PingFang SC", sans-serif;
+}
+
+:root[data-theme="dark"],
+:root.dark {
+	--color-accent: 171 220 255;
+	--color-bg-root: 20 28 46;
+	--color-bg-primary: 28 28 30;
+	--color-bg-secondary: 39 39 42;
+	--color-text-primary: 255 255 255;
+	--color-text-secondary: 209 213 219;
+	--color-border-primary: 63 63 70;
+
+	--on-primary: #18181b;
+	--primary-container: rgb(var(--color-accent) / 0.18);
+	--on-primary-container: rgb(var(--color-accent));
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]):not(.light) {
+		--color-accent: 171 220 255;
+		--color-bg-root: 20 28 46;
+		--color-bg-primary: 28 28 30;
+		--color-bg-secondary: 39 39 42;
+		--color-text-primary: 255 255 255;
+		--color-text-secondary: 209 213 219;
+		--color-border-primary: 63 63 70;
+		--on-primary: #18181b;
+	}
+}

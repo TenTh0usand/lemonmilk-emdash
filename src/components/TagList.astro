@@ -1,0 +1,85 @@
+---
+interface Props {
+	tags: Array<{
+		label: string;
+		slug: string;
+		count?: number;
+	}>;
+}
+
+const { tags } = Astro.props;
+---
+
+{
+	tags.length === 0 ? (
+		<div class="tag-empty">暂无标签</div>
+	) : (
+		<div class="tag-cloud">
+			{tags.map((tag) => (
+				<a class="tag-pill" href={`/tag/${tag.slug}`}>
+					<div class="tag-pill__bg" aria-hidden="true" />
+					<div class="tag-pill__inner">
+						<span>{tag.label}</span>
+						{tag.count !== undefined && (
+							<span class="tag-pill__count">({tag.count})</span>
+						)}
+					</div>
+				</a>
+			))}
+		</div>
+	)
+}
+
+<style>
+	.tag-empty {
+		text-align: center;
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-secondary));
+	}
+
+	.tag-cloud {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.625rem;
+	}
+
+	.tag-pill {
+		position: relative;
+		display: block;
+		color: rgb(var(--color-text-primary));
+		text-decoration: none;
+	}
+
+	.tag-pill__bg {
+		position: absolute;
+		inset: 0;
+		z-index: 0;
+		border-radius: 0.5rem;
+		background-color: rgb(var(--color-accent) / 0.1);
+		transition:
+			background-color 180ms ease,
+			transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.tag-pill:hover .tag-pill__bg {
+		background-color: rgb(var(--color-accent) / 0.2);
+		transform: scale(1.05);
+	}
+
+	.tag-pill__inner {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		align-items: baseline;
+		gap: 0.25rem;
+		padding: 0.45rem 0.65rem;
+		font-size: 0.875rem;
+		user-select: none;
+	}
+
+	.tag-pill__count {
+		font-size: 0.75rem;
+		color: rgb(var(--color-text-secondary));
+		font-variant-numeric: tabular-nums;
+	}
+</style>

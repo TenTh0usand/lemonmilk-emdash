@@ -2,248 +2,198 @@
 import {
 	getEmDashCollection,
 	getTermsForEntries,
+	getTaxonomyTermsWithCacheHint,
 	getSiteSettings,
 } from "emdash";
 import Base from "../layouts/Base.astro";
+import GyozaHero from "../components/GyozaHero.astro";
+import SectionBlock from "../components/SectionBlock.astro";
 import PostCard from "../components/PostCard.astro";
+import PostPagination from "../components/PostPagination.astro";
+import CategoryList from "../components/CategoryList.astro";
+import TagList from "../components/TagList.astro";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 
-const POSTS_PER_PAGE = 7;
+const POSTS_PER_PAGE = 10;
+const cursor = Astro.url.searchParams.get("cursor") || undefined;
 
-const [{ entries: posts, cacheHint }, settings] = await Promise.all([
+const [postsResult, settings, categoriesResult, tagsResult] = await Promise.all([
 	getEmDashCollection("posts", {
 		orderBy: { published_at: "desc" },
-		limit: POSTS_PER_PAGE + 1,
+		limit: POSTS_PER_PAGE,
+		cursor,
 	}),
 	getSiteSettings(),
-]);
-const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings);
-
-if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
-
-const visiblePosts = posts.slice(0, POSTS_PER_PAGE);
-const hasMorePosts = posts.length > POSTS_PER_PAGE;
-
-const featuredPost = visiblePosts.find((p) => p.data.featured_image);
-const featuredIndex = featuredPost ? visiblePosts.indexOf(featuredPost) : -1;
-
-const gridPosts = visiblePosts
-	.filter((_, i) => i !== featuredIndex)
-	.slice(0, 6);
-
-const entryIds = [
-	...(featuredPost ? [featuredPost.data.id] : []),
-	...gridPosts.map((p) => p.data.id),
-];
-
-const [tagsByEntry, catsByEntry] = await Promise.all([
-	getTermsForEntries("posts", entryIds, "tag"),
-	getTermsForEntries("posts", entryIds, "category"),
+	getTaxonomyTermsWithCacheHint("category", { includeCounts: true }),
+	getTaxonomyTermsWithCacheHint("tag", { includeCounts: true }),
 ]);
 
-const mapTerms = (terms: Array<{ slug: string; label: string }> | undefined) =>
-	(terms ?? []).map((t) => ({ slug: t.slug, label: t.label }));
+const { entries: posts, cacheHint, nextCursor } = postsResult;
+const { siteTitle, siteTagline, siteLogo } = resolveBlogSiteIdentity(settings);
 
-const featuredTags = featuredPost
-	? mapTerms(tagsByEntry.get(featuredPost.data.id))
-	: [];
-const featuredCategory = featuredPost
-	? (mapTerms(catsByEntry.get(featuredPost.data.id))[0] ?? null)
-	: null;
+if (Astro.cache?.enabled) {
+	Astro.cache.set(cacheHint);
+	Astro.cache.set(categoriesResult.cacheHint);
+	Astro.cache.set(tagsResult.cacheHint);
+}
 
-const streamPosts = gridPosts.map((post) => ({
+const catsByEntry = await getTermsForEntries(
+	"posts",
+	posts.map((p) => p.data.id),
+	"category",
+);
+
+const streamPosts = posts.map((post) => ({
 	post,
-	tags: mapTerms(tagsByEntry.get(post.data.id)),
-	category: mapTerms(catsByEntry.get(post.data.id))[0] ?? null,
+	category:
+		(catsByEntry.get(post.data.id) ?? []).map((c) => ({
+			slug: c.slug,
+			label: c.label,
+		}))[0] ?? null,
 }));
+
+const allCategories = categoriesResult.data;
+const allTags = tagsResult.data;
+const hotTags = [...allTags]
+	.sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+	.slice(0, 20);
 ---
 
 <Base title={siteTitle} description={siteTagline}>
-	<header class="m3-card page-banner" data-reveal="hero">
-		<div class="page-banner__content">
-			<p class="eyebrow">Blog</p>
-			<h1 class="page-banner__title">
-				<span class="m3-accent-bar m3-accent-bar--large" aria-hidden="true"></span>
-				<span>{siteTitle}</span>
-			</h1>
-			{siteTagline && <p class="page-banner__lead">{siteTagline}</p>}
-		</div>
-		<div class="page-banner__actions">
-			<a href="/posts" class="btn btn--tonal btn--sm">
-				All posts
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M5 12h14" />
-					<path d="m12 5 7 7-7 7" />
-				</svg>
-			</a>
-			<a
-				href="/rss.xml"
-				type="application/rss+xml"
-				class="btn btn--ghost btn--sm"
-			>
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="1.8"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<path d="M4 11a9 9 0 0 1 9 9" />
-					<path d="M4 4a16 16 0 0 1 16 16" />
-					<circle cx="5" cy="19" r="1" />
-				</svg>
-				RSS
-			</a>
-		</div>
-	</header>
+	{!cursor && <GyozaHero siteTitle={siteTitle} siteTagline={siteTagline} siteLogo={siteLogo} />}
 
-	{
-		posts.length === 0 ? (
-			<section class="m3-card" data-reveal>
-				<div class="empty-state">
-					<h2 class="empty-state__title">No posts yet</h2>
-					<p class="empty-state__text">
-						Create your first post in the admin panel.
-					</p>
-					<div class="empty-state__actions">
-						<a href="/_emdash/admin/content/posts/new" class="btn">
-							Create a post
-						</a>
-					</div>
-				</div>
-			</section>
-		) : (
-			<>
-				{featuredPost && (
-					<PostCard
-						post={featuredPost}
-						tags={featuredTags}
-						category={featuredCategory}
-						variant="feature"
-						headingLevel={2}
-						priority
-					/>
-				)}
+	<div id="posts-section" class="gyoza-container gyoza-home-grid">
+		<div class="gyoza-home-main">
+			<SectionBlock title="最新发布">
+				{
+					streamPosts.length === 0 ? (
+						<div class="gyoza-empty">
+							<p>暂无已发布文章，前往后台创建第一篇内容吧。</p>
+							<a href="/_emdash/admin/content/posts/new" class="gyoza-empty-btn">
+								新建文章
+							</a>
+						</div>
+					) : (
+						<>
+							<ul class="gyoza-post-list">
+								{streamPosts.map(({ post, category }, idx) => (
+									<li>
+										<PostCard
+											post={post}
+											category={category}
+											headingLevel={2}
+											priority={idx === 0}
+										/>
+									</li>
+								))}
+							</ul>
+							<PostPagination basePath="/" cursor={cursor} nextCursor={nextCursor} />
+						</>
+					)
+				}
+			</SectionBlock>
+		</div>
 
-				{streamPosts.length > 0 && (
-					<section class="stream-section" aria-labelledby="latest-posts">
-						<div class="stream-head" data-reveal>
-							<h2 id="latest-posts" class="stream-head__title">
-								<span class="m3-accent-bar m3-accent-bar--small" aria-hidden="true"></span>
-								<span>Latest posts</span>
-							</h2>
-							{hasMorePosts && (
-								<a href="/posts" class="arrow-link">
-									View all<span class="sr-only"> posts</span>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										aria-hidden="true"
-									>
-										<path d="M5 12h14" />
-										<path d="m12 5 7 7-7 7" />
-									</svg>
-								</a>
-							)}
-						</div>
-						<div class="post-stream">
-							{streamPosts.map(({ post, tags, category }) => (
-								<PostCard
-									post={post}
-									tags={tags}
-									category={category}
-									variant="row"
-									headingLevel={3}
-								/>
-							))}
-						</div>
-					</section>
-				)}
-			</>
-		)
-	}
+		<aside class="gyoza-home-aside" aria-label="分类与标签">
+			<div class="gyoza-home-sticky">
+				<SectionBlock title="分类">
+					<CategoryList categories={allCategories} />
+				</SectionBlock>
+
+				<SectionBlock title="热门标签">
+					<TagList tags={hotTags} />
+					{
+						allTags.length > 0 && (
+							<div class="gyoza-more-tags">
+								<a href="/tags">更多标签 →</a>
+							</div>
+						)
+					}
+				</SectionBlock>
+			</div>
+		</aside>
+	</div>
 </Base>
 
 <style>
-	.page-banner {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		justify-content: space-between;
-		gap: 1rem 1.5rem;
-		padding: 1.375rem 1.5rem;
+	.gyoza-home-grid {
+		padding-block: 4.5rem 5rem;
+		display: grid;
+		gap: 2.5rem;
+		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.page-banner__content {
+	@media (min-width: 1024px) {
+		.gyoza-home-grid {
+			grid-template-columns: minmax(0, 1fr) 300px;
+			gap: 2.75rem;
+		}
+	}
+
+	.gyoza-home-main,
+	.gyoza-home-aside {
 		min-width: 0;
-		flex: 1 1 18rem;
 	}
 
-	.page-banner__title {
-		display: flex;
-		align-items: center;
-		gap: 0.625rem;
-		margin-top: 0.375rem;
-		font-size: clamp(1.625rem, 1.25rem + 1.2vw, 2.25rem);
-		font-weight: 700;
-		color: var(--on-surface);
+	@media (min-width: 1024px) {
+		.gyoza-home-sticky {
+			position: sticky;
+			top: 5rem;
+			display: flex;
+			flex-direction: column;
+			gap: 2.5rem;
+		}
 	}
 
-	.page-banner__lead {
-		margin-top: 0.375rem;
-		font-size: 0.9375rem;
-		color: var(--on-surface-variant);
-		max-width: 56ch;
+	@media (max-width: 1023px) {
+		.gyoza-home-sticky {
+			display: flex;
+			flex-direction: column;
+			gap: 2.25rem;
+		}
 	}
 
-	.page-banner__actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
+	.gyoza-post-list {
+		list-style: none;
+		margin-block: -1rem;
 	}
 
-	.stream-section {
+	.gyoza-post-list > li + li {
+		border-top: 1px dashed rgb(var(--color-border-primary) / 0.75);
+	}
+
+	.gyoza-more-tags {
+		margin-top: 0.75rem;
+		text-align: right;
+	}
+
+	.gyoza-more-tags a {
+		font-size: 0.875rem;
+		color: rgb(var(--color-text-secondary));
+		text-decoration: none;
+	}
+
+	.gyoza-more-tags a:hover {
+		color: rgb(var(--color-accent));
+	}
+
+	.gyoza-empty {
+		padding: 3rem 1rem;
+		text-align: center;
+		color: rgb(var(--color-text-secondary));
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
-		min-width: 0;
-	}
-
-	.stream-head {
-		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: 1rem;
-		padding-inline: 0.25rem;
 	}
 
-	.stream-head__title {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-size: 1.125rem;
-		font-weight: 700;
-		color: var(--on-surface);
-	}
-
-	.post-stream {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-		min-width: 0;
+	.gyoza-empty-btn {
+		padding: 0.5rem 1.25rem;
+		border-radius: 9999px;
+		background: rgb(var(--color-accent));
+		color: var(--on-primary);
+		font-size: 0.875rem;
+		font-weight: 600;
+		text-decoration: none;
 	}
 </style>
